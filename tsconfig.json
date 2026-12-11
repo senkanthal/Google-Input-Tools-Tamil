@@ -11,7 +11,8 @@
     "skipLibCheck": true,
     "types": ["bun"],
     "paths": {
-      "@scripts/*": ["./scripts/*"]
+      "@scripts/*": ["./scripts/*"],
+      "@research/native/*": ["./research/native/*"]
     }
   },
   "include": [
@@ -20,7 +21,8 @@
     "tests/**/*.ts",
     "*.mts",
     "scripts/**/*.mts",
-    "research/**/*.mts"
+    "research/**/*.mts",
+    "research/native/**/*.ts"
   ],
   "exclude": [
     "GoogleInputTamil",

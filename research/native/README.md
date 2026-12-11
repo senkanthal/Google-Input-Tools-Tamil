@@ -2,6 +2,29 @@
 
 These addresses belong to the x86 PE32 `GoogleInputTools/t13n_ime_plugin.dll` with SHA-256 `fbbbe82cec3490e41e5b2024dddede0fc5ea8272c0c195378149385448d3ae83`. Addresses are preferred-image virtual addresses at base `0x10000000`. Subtract the base to get an RVA. The commands read the DLL as data and the legacy binary is never loaded or executed.
 
+## Decoding and ranking traces
+
+Follow-up traces cover the [Canonical scheme compiler and decoder](CANONICAL.md),
+[the packaged ITRANS asset and loader](PACK-SCHEME.md), [default scheme selection](SCHEME-DEFAULT.md),
+[Windows scheme settings](SCHEME-SETTINGS.md), [Soundex input preprocessing](SOUNDEX-INPUTS.md),
+[non-ASCII lowercasing](NON-ASCII-CASE.md), [Soundex variant matching](SOUNDEX.md),
+[user dictionary learning and precedence](HISTORY.md), and
+[user dictionary persistence](HISTORY-PERSISTENCE.md). The [DATrie format trace](DATRIE-FORMAT.md)
+documents a populated synthetic round trip with the nested fingerprints.
+The [ranking details](RANKING-DETAILS.md) cover tie permutations, rounding and history precedence with synthetic fixtures.
+The [Windows host trace](X87-HOST.md) and [plugin attach trace](X87-PLUGIN.md) follow the x87 control word from process startup to decoder dispatch.
+
+| Trace                               | Verified behavior                                                                                                                                                                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Decoding modes](MODES.md)          | Tamil configuration initializes Canonical, Completion and Statistical ML. A soft-keyboard text event selects Completion. The canonical command controls Canonical dispatch for other events. The ordinary branch uses Statistical ML.          |
+| [Segment search](SEGMENT-SEARCH.md) | The ML path combines prefix, simple and suffix tables with distinct weights, accumulates contributions by target bytes, and uses Soundex and alphabet checks during output selection.                                                          |
+| [Candidate ranking](RANKING.md)     | Direct lookup keeps stored order. The ML batch sorts by float score, reweights candidates with the indexed word dictionary where applicable, and sorts again. The shared merge retains earlier outputs when transformed candidate bytes match. |
+| [IME presentation](PRESENTATION.md) | Candidate collection can insert the literal input and the IPC publisher preserves the resulting page order.                                                                                                                                    |
+
+The Completion slot `+8` at `0x1001e7d0` clears the previous result vector, reads the indexed token's requested count at `+0x20` and skips generation if that count is nonpositive. It copies the token's literal string into a candidate scored `1.0` at `0x1001e873`–`0x1001e887`. If the vector count after this insertion differs from the requested count, it calls the bounded dictionary-completion merge at `0x1001e8b2`.
+
+The Canonical slot `+8` at `0x10021190` calls `0x100214d0` and, for a nonempty result, constructs a score-`1.0` candidate at `0x100213be`–`0x100213d2`. The path may add dictionary completions via `0x1003af30` at `0x10021435` before calling the shared merge slot and applying the result limit. The [canonical trace](CANONICAL.md) follows the compiler, traversal, and text transformations.
+
 ## Descriptor registration
 
 Each call below pushes the exact byte size and address of a descriptor, sets a per-descriptor byte guard, calls `0x10056e70`, and removes the two arguments. Every descriptor address operand is independently backed by a PE `HIGHLOW` relocation. The common target has an error path that points to the original Protobuf `descriptor.cc` source-path literal. Successful `FileDescriptorProto` parses independently confirm the names and payload lengths.
@@ -44,6 +67,8 @@ The code that references `decoder_base.cc` calls `0x10024d40` at `0x1003b0d0`. T
 - `0x1002561f`–`0x10025648` reads one unsigned varint from the payload pointer returned by the iterator. The parser reconstructs the integer as a 32-bit bit pattern.
 - `0x1002564b`–`0x10025668` treats that value as signed for division. When the reader's flag byte is set and the difference `encoded candidate key byte length − (input string byte length + 4)` is positive, this branch divides the integer by that difference squared. The word reader constructed at `0x10014941` sets this flag. The arithmetic uses the native byte lengths from the two string objects.
 - `0x1002567e` and `0x100262a3` put the result in a candidate record. Once the bounded selection is full, `0x10026195`–`0x100261b9` admits a replacement when its integer is greater in a signed comparison. Equal integers go through a separate string comparison.
+- The prefix iterator scores at most 20,000 matching rows. The budget is initialized at `0x100255e6` and decremented at `0x10025618` after the prefix check and before the payload read. The requested number of retained rows is passed separately at `0x100255d4`–`0x100255eb`.
+- On an equal signed integer, the full selector at `0x100261a5`–`0x100261b7` admits the incoming row when the current cutoff row's encoded key is bytewise smaller. The comparator at `0x10009cd0` compares unsigned bytes through `0x100083c0`, then orders the shorter string first when one key is a prefix. The larger key therefore wins a tie at the cutoff. The retained rows are decoded, deduplicated and sorted by signed integer weight for output. [Completion ranking](RANKING-DETAILS.md#ties-are-local-to-each-stage)
 
 This branch uses the integer as a candidate-ranking value. Its training-time origin, the numeric meaning of the stored values, and the complete scoring model across decoder modes remain unknown.
 
@@ -83,6 +108,10 @@ bun research/native/trace.mts disasm 0x100336a0 301
 bun research/native/trace.mts callers 0x10024d40
 bun research/native/trace.mts disasm 0x10025440 607
 bun research/native/trace.mts disasm 0x100260c0 363
+bun research/native/trace.mts disasm 0x1001e7d0 292
+bun research/native/trace.mts disasm 0x10021190 800
+bun research/native/trace.mts rtti 'CompletionDecoder@'
+bun research/native/trace.mts rtti 'CanonicalDecoder@'
 ```
 
-`xref` reports the address of the relocated operand, which may be inside an instruction. `callers` linearly disassembles `.text` and reports candidate direct branches. Embedded data, padding and indirect calls limit completeness. Treat each match as an anchor and verify instruction boundaries and surrounding control flow. RTTI slot enumeration ends at the first non-relocated slot or non-code target.
+`xref` reports the address of the relocated operand, which may be inside an instruction. It includes pointers to the interior of an ASCII run with their byte indexes. `xref-utf16` searches for exact UTF-16LE bytes and reports relocations to each match. `imports` walks the PE import directory and reports IAT slot addresses by name. `callers` linearly disassembles `.text` and reports candidate direct branches. Embedded data, padding and indirect calls limit completeness. Treat each match as an anchor and verify instruction boundaries and surrounding control flow. RTTI slot enumeration ends at the first non-relocated slot or non-code target.

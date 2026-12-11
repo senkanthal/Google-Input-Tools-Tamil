@@ -54,11 +54,12 @@ function isIced(value: unknown): value is Iced {
   );
 }
 
-const bytes = await new Assets().read(engineDll);
+const image = process.env.TAMIL_NATIVE_IMAGE ?? engineDll;
+const bytes = await new Assets().read(image);
 const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 const pe = peMetadata(bytes);
 if (pe.architecture !== 'x86' || pe.bits !== 32) {
-  throw new Error('Expected an x86 PE32 DLL');
+  throw new Error('Expected an x86 PE32 image');
 }
 const imageBase = Number(pe.imageBase);
 const text =
@@ -140,22 +141,130 @@ function hex(address: number) {
   return '0x' + address.toString(16);
 }
 
-const [, , mode, argument, length] = process.argv;
+function readAsciiZ(address: number) {
+  const offset = addressToOffset(address);
+  if (offset === undefined) throw new Error('Invalid import string address');
+  const length = bytes.subarray(offset, offset + 513).indexOf(0);
+  if (length === -1 || addressToOffset(address + length) !== offset + length) {
+    throw new Error('Invalid import string');
+  }
+  return new TextDecoder().decode(bytes.subarray(offset, offset + length));
+}
+
+function readWordAt(address: number) {
+  const offset = addressToOffset(address);
+  if (offset === undefined || addressToOffset(address + 3) !== offset + 3) {
+    throw new Error(
+      'Word is outside file-backed section data at ' + hex(address)
+    );
+  }
+  return { offset, value: view.getUint32(offset, true) };
+}
+
+function* importedFunctions() {
+  const peHeader = view.getUint32(0x3c, true);
+  const optionalHeader = peHeader + 24;
+  const optionalSize = view.getUint16(peHeader + 20, true);
+  if (optionalSize < 112 || view.getUint32(optionalHeader + 92, true) < 2)
+    return;
+  const directory = view.getUint32(optionalHeader + 104, true);
+  const size = view.getUint32(optionalHeader + 108, true);
+  if (!directory || !size) return;
+  if (size > 65536)
+    throw new Error('Import directory exceeds inspection limit');
+  for (let delta = 0; delta + 20 <= size; delta += 20) {
+    const descriptor = imageBase + directory + delta;
+    const lookup = readWordAt(descriptor).value;
+    const dllName = readWordAt(descriptor + 12).value;
+    const addressTable = readWordAt(descriptor + 16).value;
+    if (!lookup && !dllName && !addressTable) return;
+    if (!dllName || !addressTable) throw new Error('Invalid import descriptor');
+    const dll = readAsciiZ(imageBase + dllName);
+    const lookupTable = imageBase + (lookup || addressTable);
+    for (let index = 0; index <= 16384; index++) {
+      if (index === 16384)
+        throw new Error('Import table exceeds inspection limit');
+      const entry = readWordAt(lookupTable + index * 4).value;
+      if (entry === 0) break;
+      const name =
+        entry & 0x80000000
+          ? '#' + (entry & 0xffff)
+          : readAsciiZ(imageBase + entry + 2);
+      yield { dll, name, slot: hex(imageBase + addressTable + index * 4) };
+    }
+  }
+  throw new Error('Missing import directory terminator');
+}
+
+const [, , mode, argument, length, pattern] = process.argv;
 
 if (mode === 'xref') {
   if (!argument) throw new Error('Provide a literal ASCII substring');
   const refs = relocations();
-  for (const match of asciiStrings(bytes)) {
+  for (const match of asciiStrings(bytes, Math.min(5, argument.length))) {
     if (!match.text.toLowerCase().includes(argument.toLowerCase())) continue;
     const address = offsetToAddress(match.offset);
     if (address === undefined) continue;
+    const interiorReferences = [];
+    for (let delta = 1; delta < match.text.length; delta++) {
+      const target = offsetToAddress(match.offset + delta);
+      if (target === undefined) continue;
+      const operands = refs.get(target);
+      if (operands?.length) {
+        interiorReferences.push({
+          byteIndex: delta,
+          address: hex(target),
+          operandAddresses: operands.map(hex),
+        });
+      }
+    }
     console.log(
       JSON.stringify({
         ...match,
         address: hex(address),
         operandAddresses: (refs.get(address) ?? []).map(hex),
+        ...(interiorReferences.length ? { interiorReferences } : {}),
       })
     );
+  }
+} else if (mode === 'xref-utf16') {
+  if (!argument || argument.length > 256) {
+    throw new Error('Provide a UTF-16LE substring of 1–256 code units');
+  }
+  const needle = Buffer.from(argument, 'utf16le');
+  const image = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const refs = relocations();
+  for (
+    let offset = image.indexOf(needle);
+    offset !== -1;
+    offset = image.indexOf(needle, offset + 1)
+  ) {
+    const address = offsetToAddress(offset);
+    if (
+      address === undefined ||
+      offsetToAddress(offset + needle.length - 1) !==
+        address + needle.length - 1
+    )
+      continue;
+    console.log(
+      JSON.stringify({
+        offset,
+        text: argument,
+        address: hex(address),
+        operandAddresses: (refs.get(address) ?? []).map(hex),
+      })
+    );
+  }
+} else if (mode === 'imports') {
+  const query = (argument ?? '').toLowerCase();
+  for (const entry of importedFunctions()) {
+    if (
+      [entry.dll, entry.name, entry.slot].some((value) =>
+        value.toLowerCase().includes(query)
+      )
+    ) {
+      console.log(JSON.stringify(entry));
+    }
   }
 } else if (mode === 'relocs') {
   const target = Number(argument);
@@ -166,6 +275,58 @@ if (mode === 'xref') {
       operandAddresses: (relocations().get(target) ?? []).map(hex),
     })
   );
+} else if (mode === 'schema') {
+  if (!argument) throw new Error('Provide the original descriptor path');
+  const recovered = recoverDescriptors(bytes, [argument]);
+  if (!recovered.length) throw new Error('No matching embedded descriptor');
+  for (const { offset, length: size, descriptor } of recovered) {
+    console.log(
+      JSON.stringify({
+        offset,
+        size,
+        name: descriptor.name,
+        package: descriptor.package,
+        messages: descriptor.messageType
+          .filter(({ name }) => !length || name === length)
+          .map(({ name, field }) => ({
+            name,
+            fields: field.map(({ name, number, type, label }) => ({
+              name,
+              number,
+              type,
+              label,
+            })),
+          })),
+      })
+    );
+  }
+} else if (mode === 'words') {
+  const address = Number(argument);
+  const count = length === undefined ? 8 : Number(length);
+  if (
+    !Number.isSafeInteger(address) ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > 256
+  ) {
+    throw new Error('Expected a virtual address and a count between 1 and 256');
+  }
+  const refs = relocations();
+  const relocated = new Set(Array.from(refs.values()).flat());
+  for (let index = 0; index < count; index++) {
+    const location = address + 4 * index;
+    const { offset, value } = readWordAt(location);
+    console.log(
+      JSON.stringify({
+        address: hex(location),
+        offset,
+        value,
+        hexValue: hex(value),
+        relocated: relocated.has(location),
+        pointsIntoCode: value >= codeStart && value < codeEnd,
+      })
+    );
+  }
 } else if (mode === 'rtti') {
   if (!argument) throw new Error('Provide a decorated type name substring');
   const refs = relocations();
@@ -297,6 +458,20 @@ if (mode === 'xref') {
         throw new Error('Expected a length between 1 and 8192 bytes');
       }
       dump(Number(argument), size);
+    } else if (mode === 'find') {
+      const size = Number(length);
+      if (!Number.isInteger(size) || size < 1 || size > 65536 || !pattern) {
+        throw new Error(
+          'Expected a range of 1–65536 bytes and an instruction substring'
+        );
+      }
+      const query = pattern.toLowerCase();
+      for (const instruction of decode(Number(argument), size)) {
+        const decoded = formatter.format(instruction);
+        if (decoded.toLowerCase().includes(query)) {
+          console.log(`${hex(Number(instruction.ip))} ${decoded}`);
+        }
+      }
     } else if (mode === 'callers') {
       const target = Number(argument);
       if (!Number.isInteger(target))
@@ -311,7 +486,7 @@ if (mode === 'xref') {
       }
     } else {
       throw new Error(
-        'Expected descriptors, xref TEXT, relocs VA, rtti TEXT, disasm VA [BYTES], or callers VA'
+        'Expected descriptors, schema PATH [MESSAGE], xref TEXT, xref-utf16 TEXT, imports [TEXT], relocs VA, words VA [COUNT], rtti TEXT, disasm VA [BYTES], find VA BYTES TEXT, or callers VA'
       );
     }
   } finally {
