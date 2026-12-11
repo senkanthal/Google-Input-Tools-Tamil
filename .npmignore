@@ -1,0 +1,8 @@
+/GoogleInputTamil/
+/research/local/
+**/node_modules/
+/test-results/
+**/.next/
+**/out/
+**/*.tsbuildinfo
+**/next-env.d.ts

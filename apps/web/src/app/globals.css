@@ -1,0 +1,80 @@
+@import 'tailwindcss' source(none);
+@source '../app';
+@source '../components';
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-ink);
+  --color-border: var(--line);
+  --color-muted: var(--shade);
+  --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f9f8f5;
+  --ink: #242723;
+  --accent: #255347;
+  --accent-ink: #ffffff;
+  --line: #d5d9d2;
+  --shade: #eeefe9;
+  --subtle: #535f58;
+}
+
+body:has([data-theme='dark']) {
+  color-scheme: dark;
+  --bg: #1a211e;
+  --ink: #edf1eb;
+  --accent: #a4d4c0;
+  --accent-ink: #142f25;
+  --line: #45534a;
+  --shade: #242d28;
+  --subtle: #b6c2bb;
+}
+
+body {
+  margin: 0;
+}
+.workbench {
+  min-height: 100vh;
+  font-family: system-ui, 'Nirmala UI', 'Noto Sans Tamil', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+.tamil {
+  font-family:
+    'Nirmala UI', 'Noto Sans Tamil', 'Tamil Sangam MN', Latha, sans-serif;
+}
+.muted-text {
+  color: var(--subtle);
+}
+.field {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.6rem;
+}
+summary {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+th {
+  font-weight: 650;
+  text-align: left;
+}
+td,
+th {
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem 0.65rem;
+  vertical-align: top;
+}
+input[type='file']::file-selector-button {
+  margin-right: 0.6rem;
+}

@@ -1,0 +1,7 @@
+/GoogleInputTamil/
+/research/local/
+/test-results/
+**/.next/
+**/out/
+**/next-env.d.ts
+bun.lock

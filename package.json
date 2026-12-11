@@ -1,0 +1,66 @@
+{
+  "name": "google-input-tools-tamil",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "cli": "bun scripts/cli.mts",
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "start": "bun run --cwd apps/web start",
+    "test": "bun test",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit && bun run --cwd apps/web typecheck",
+    "format": "prettier --ignore-path .prettierignore --write .",
+    "format:check": "prettier --ignore-path .prettierignore --check .",
+    "deps:check": "knip --dependencies",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun test",
+    "knip": "knip",
+    "commitlint": "commitlint",
+    "knip:fix": "knip --fix",
+    "prepare": "husky",
+    "test:e2e": "playwright test",
+    "knip:depcheck": "knip --dependencies",
+    "lint-staged": "lint-staged",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "test:assets": "bun run cli model validate && bun run cli dictionary validate",
+    "research:models": "bun research/models/profile.mts",
+    "research:native": "bun research/native/trace.mts"
+  },
+  "dependencies": {
+    "@senkanthal/engine": "workspace:*",
+    "@senkanthal/binary": "workspace:*",
+    "@senkanthal/google-model": "workspace:*"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@playwright/test": "^1.65.2",
+    "@types/bun": "^1.3.0",
+    "eslint": "^10.0.0",
+    "eslint-config-next": "^16.4.6",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "husky": "^9.1.7",
+    "jiti": "^2.7.0",
+    "knip": "^6.51.0",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.0.0",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^5.9.3"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "trailingComma": "es5",
+    "endOfLine": "auto",
+    "tailwindStylesheet": "./apps/web/src/app/globals.css",
+    "plugins": [
+      "prettier-plugin-tailwindcss"
+    ]
+  },
+  "version": "0.1.0"
+}

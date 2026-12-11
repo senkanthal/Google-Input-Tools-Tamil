@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+if [ -f bun.lock ] && command -v bun >/dev/null 2>&1; then
+    exec bun run "$@"
+elif [ -f pnpm-lock.yaml ] && command -v pnpm >/dev/null 2>&1; then
+    exec pnpm run "$@"
+elif [ -f yarn.lock ] && command -v yarn >/dev/null 2>&1; then
+    exec yarn run "$@"
+elif command -v npm >/dev/null 2>&1; then
+    script="$1"
+    shift
+    exec npm run "$script" -- "$@"
+fi
+echo "No supported package manager is available." >&2
+exit 1

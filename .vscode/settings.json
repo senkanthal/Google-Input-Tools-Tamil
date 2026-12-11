@@ -1,0 +1,11 @@
+{
+  "files.watcherExclude": {
+    "**/GoogleInputTamil/**": true,
+    "**/research/local/**": true,
+    "**/.next/**": true
+  },
+  "search.exclude": {
+    "**/GoogleInputTamil/**": true,
+    "**/research/local/**": true
+  }
+}
