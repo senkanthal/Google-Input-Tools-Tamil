@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 export default {
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   transpilePackages: [
     '@senkanthal/engine',
     '@senkanthal/binary',

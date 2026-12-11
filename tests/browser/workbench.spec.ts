@@ -12,7 +12,8 @@ test('transliterates without network requests and renders an explanation', async
   await page.goto('/');
   const input = page.getByRole('textbox', { name: 'Roman input' });
   await expect(input).toHaveValue('vanakkam');
-  await page.getByRole('button', { name: 'Dark theme' }).click();
+  await page.getByRole('combobox', { name: 'Theme' }).click();
+  await page.getByRole('option', { name: 'Dark', exact: true }).click();
   await context.setOffline(true);
   await input.fill('tamizh, தமிழ்!');
   await expect(page.locator('output')).toHaveText('தமிழ், தமிழ்!');
@@ -26,7 +27,7 @@ test('reads browser-local synthetic lookup records in a worker', async ({
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Models', exact: true }).click();
+  await page.getByRole('tab', { name: 'Models', exact: true }).click();
   await page.getByLabel('Research file').setInputFiles({
     name: 'lookup.bin',
     mimeType: 'application/octet-stream',
@@ -36,7 +37,9 @@ test('reads browser-local synthetic lookup records in a worker', async ({
     page.getByRole('cell', { name: 'b', exact: true })
   ).toBeVisible();
   await page.getByLabel('Filter records').fill('unmatched');
-  await expect(page.getByRole('status')).toHaveText('No matching records');
+  await expect(page.getByRole('status', { name: 'Record range' })).toHaveText(
+    'No matching records'
+  );
 });
 
 test('validates a local model, applies it, and selects a Base UI decoder by keyboard', async ({
@@ -81,7 +84,7 @@ test('performs browser-local dictionary prefix and exact lookups', async ({
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Dictionary', exact: true }).click();
+  await page.getByRole('tab', { name: 'Dictionary', exact: true }).click();
   const alphabet = Buffer.concat([
     Buffer.from([2, 3]),
     Buffer.from('அ'),
@@ -114,4 +117,80 @@ test('performs browser-local dictionary prefix and exact lookups', async ({
   await expect(
     page.getByRole('cell', { name: '7', exact: true })
   ).toBeVisible();
+});
+
+test('holds the playground layout through typing, status changes, and theme switching', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Roman input' });
+  const explanation = page.getByRole('button', {
+    name: 'Candidate explanation',
+  });
+  const y = async () =>
+    explanation.evaluate(
+      (element) => element.getBoundingClientRect().top + scrollY
+    );
+  const before = await y();
+  await input.fill('tamizh');
+  await expect(page.locator('output')).toHaveText('தமிழ்');
+  await page.getByRole('button', { name: 'Copy output' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Copied Tamil output.' })
+  ).toBeVisible();
+  expect(await y()).toBeCloseTo(before, 0);
+  await input.fill('');
+  await expect(
+    page.getByText('Enter Roman text to see candidates.')
+  ).toBeVisible();
+  expect(await y()).toBeCloseTo(before, 0);
+  const theme = page.getByRole('combobox', { name: 'Theme' });
+  await theme.click();
+  await page.getByRole('option', { name: 'Dark', exact: true }).click();
+  await expect(theme).toContainText('Dark');
+  expect(await y()).toBeCloseTo(before, 0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(390);
+});
+
+test('keeps research results in place and supports keyboard tab navigation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto('/');
+  const playground = page.getByRole('tab', { name: 'Playground' });
+  await playground.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'Model explorer' })
+  ).toBeVisible();
+  const results = page.getByRole('heading', { name: 'Results' });
+  const top = async () =>
+    results.evaluate(
+      (element) => element.getBoundingClientRect().top + scrollY
+    );
+  const before = await top();
+  await page.getByLabel('Research file').setInputFiles({
+    name: 'lookup.bin',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from([10, 11, 10, 1, 97, 18, 1, 98, 29, 0, 0, 128, 63]),
+  });
+  await expect(
+    page.getByRole('cell', { name: 'b', exact: true })
+  ).toBeVisible();
+  expect(await top()).toBeCloseTo(before, 0);
+  await page.getByRole('textbox', { name: 'Filter records' }).fill('unmatched');
+  await expect(page.getByRole('status', { name: 'Record range' })).toHaveText(
+    'No matching records'
+  );
+  expect(await top()).toBeCloseTo(before, 0);
+  await playground.click();
+  await expect(page.getByRole('textbox', { name: 'Roman input' })).toHaveValue(
+    'vanakkam'
+  );
 });

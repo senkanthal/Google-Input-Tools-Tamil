@@ -23,7 +23,7 @@
   --subtle: #535f58;
 }
 
-body:has([data-theme='dark']) {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1a211e;
   --ink: #edf1eb;
@@ -36,6 +36,10 @@ body:has([data-theme='dark']) {
 
 body {
   margin: 0;
+}
+html {
+  background: var(--bg);
+  scrollbar-gutter: stable;
 }
 .workbench {
   min-height: 100vh;
@@ -58,22 +62,9 @@ body {
   min-height: 2.25rem;
   padding: 0.35rem 0.6rem;
 }
-summary {
-  cursor: pointer;
-}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-th {
-  font-weight: 650;
-  text-align: left;
-}
-td,
-th {
-  border-bottom: 1px solid var(--line);
-  padding: 0.45rem 0.65rem;
-  vertical-align: top;
 }
 input[type='file']::file-selector-button {
   margin-right: 0.6rem;

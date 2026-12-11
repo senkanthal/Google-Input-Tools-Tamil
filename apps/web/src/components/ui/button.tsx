@@ -11,6 +11,7 @@ const variants = cva(
         default:
           'border-transparent bg-primary text-primary-foreground hover:opacity-90',
         outline: 'border-border bg-background text-foreground hover:bg-muted',
+        ghost: 'border-transparent text-foreground hover:bg-muted',
       },
     },
     defaultVariants: { variant: 'default' },

@@ -7,11 +7,29 @@ import {
   TamilEngine,
 } from '@senkanthal/engine';
 import { evaluate } from '@senkanthal/engine/evaluate';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
 import { ResearchPanel } from '@/components/research-panel';
+import { ThemeChoice } from '@/components/theme-choice';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { Input } from '@/components/ui/input';
 import { Choice } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { localModel, selections } from '@/lib/local-model';
 
 const sections = [
@@ -31,13 +49,19 @@ const strategies = [
 const storageKey = 'senkanthal-tamil-selections-v1';
 const independent = new TamilEngine();
 
-function Timing({ ms }: { ms: number }) {
+function Timing({ ms }: { ms?: number }) {
   return (
-    <span className="muted-text font-mono text-xs">{ms.toFixed(2)} ms</span>
+    <span
+      className="muted-text inline-block min-w-20 text-right font-mono text-xs tabular-nums"
+      aria-label="Decode time"
+    >
+      {ms === undefined ? '—' : `${ms.toFixed(2)} ms`}
+    </span>
   );
 }
 
 function Playground() {
+  const memoryId = useId();
   const [input, setInput] = useState('vanakkam');
   const [strategy, setStrategy] = useState<Strategy>('weighted');
   const [limit, setLimit] = useState(5);
@@ -163,13 +187,14 @@ function Playground() {
 
   return (
     <section className="grid gap-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
         <h1 className="text-2xl font-semibold">Transliteration playground</h1>
-        {ms !== undefined && <Timing ms={ms} />}
+        <Timing ms={ms} />
       </div>
       <div className="flex flex-wrap gap-4">
         <Choice
           label="Decoder"
+          className="w-full sm:w-58"
           items={[...strategies]}
           value={strategy}
           onChange={(next) => {
@@ -190,15 +215,19 @@ function Playground() {
           }}
         />
       </div>
-      <details className="text-sm">
-        <summary className="font-semibold">
-          Model · {custom?.name ?? 'Senkanthal rules'}
-        </summary>
-        <div className="mt-2 flex flex-wrap items-end gap-3">
+      <Collapsible className="min-w-0 text-sm">
+        <CollapsibleTrigger
+          render={<Button variant="outline" className="max-w-full" />}
+        >
+          <span className="truncate">
+            Model · {custom?.name ?? 'Senkanthal rules'}
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-2 flex flex-wrap items-end gap-3">
           <label className="grid gap-1">
             Import independent model JSON
-            <input
-              className="field max-w-full"
+            <Input
+              className="max-w-full"
               type="file"
               accept=".json,application/json"
               onChange={(event) => {
@@ -219,17 +248,17 @@ function Playground() {
               Use built-in model
             </Button>
           )}
-        </div>
-      </details>
-      <div className="grid gap-4 md:grid-cols-2">
+        </CollapsibleContent>
+      </Collapsible>
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <label
           className="grid gap-1 text-sm font-semibold"
           htmlFor="roman-input"
         >
           Roman input
-          <textarea
+          <Textarea
             id="roman-input"
-            className="field min-h-32 resize-y text-base"
+            className="h-36 resize-y"
             maxLength={512}
             value={input}
             onKeyDown={keydown}
@@ -246,7 +275,7 @@ function Playground() {
             htmlFor="roman-input"
             aria-label="Tamil output"
             lang="ta"
-            className="tamil min-h-32 rounded-md border border-border bg-muted p-3 text-2xl break-words whitespace-pre-wrap"
+            className="tamil block h-36 min-w-0 overflow-auto rounded-md border border-border bg-muted p-3 text-2xl wrap-anywhere whitespace-pre-wrap"
           >
             {chosen?.text ?? ''}
           </output>
@@ -273,83 +302,98 @@ function Playground() {
         <p className="muted-text text-xs">
           Alt + ↑ or ↓ to move through candidates. Ctrl + Enter to select.
         </p>
-        {copyStatus && (
-          <p role="status" className="text-sm">
-            {copyStatus}
-          </p>
-        )}
       </div>
-      {candidates.length > 0 && (
-        <div className="overflow-hidden rounded-md border border-border">
-          <h2 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold">
-            Ranked candidates
-          </h2>
-          <ol>
+      <p role="status" className="-mt-3 min-h-5 text-sm">
+        {copyStatus}
+      </p>
+      <div className="min-w-0 overflow-hidden rounded-md border border-border">
+        <h2 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold">
+          Ranked candidates
+        </h2>
+        {candidates.length === 0 ? (
+          <div className="muted-text h-51 px-3 py-4 text-sm">
+            Enter Roman text to see candidates.
+          </div>
+        ) : (
+          <ol className="h-51 [scrollbar-gutter:stable] overflow-y-auto">
             {candidates.map(({ text, score }, index) => (
               <li className="border-b border-border last:border-b-0" key={text}>
-                <button
+                <Button
                   type="button"
-                  className="grid w-full grid-cols-[2ch_1fr_auto] items-center gap-3 px-3 py-2 text-left hover:bg-muted aria-pressed:bg-muted"
+                  variant="ghost"
+                  className="grid w-full grid-cols-[2ch_minmax(0,1fr)_auto] items-center justify-start gap-3 rounded-none px-3 py-2 text-left font-normal whitespace-normal focus-visible:-outline-offset-2 aria-pressed:bg-muted"
                   aria-pressed={selection === index}
                   onClick={() => select(index)}
                 >
                   <span className="muted-text font-mono text-xs">
                     {index + 1}
                   </span>
-                  <span lang="ta" className="tamil break-all">
+                  <span lang="ta" className="tamil wrap-anywhere">
                     {text}
                   </span>
                   <span className="font-mono text-xs">{score.toFixed(3)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ol>
-        </div>
-      )}
-      {chosen?.segments && (
-        <details open className="grid gap-2">
-          <summary className="mb-2 text-sm font-semibold">
-            Candidate explanation
-          </summary>
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  <th>Input</th>
-                  <th>Output</th>
-                  <th>Origin</th>
-                  <th>Score contribution</th>
-                </tr>
-              </thead>
-              <tbody>
+        )}
+      </div>
+      <Collapsible defaultOpen className="grid min-w-0 gap-2">
+        <CollapsibleTrigger
+          render={<Button variant="outline" className="justify-self-start" />}
+        >
+          Candidate explanation
+        </CollapsibleTrigger>
+        <CollapsibleContent className="min-w-0 overflow-hidden rounded-md border border-border">
+          {chosen?.segments?.length ? (
+            <Table className="table-fixed wrap-anywhere [&_td]:px-2 sm:[&_td]:px-3 [&_th]:px-2 sm:[&_th]:px-3">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Input</TableHead>
+                  <TableHead>Output</TableHead>
+                  <TableHead>Origin</TableHead>
+                  <TableHead>Score contribution</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {chosen.segments.map((segment, index) => (
-                  <tr key={index}>
-                    <td className="font-mono whitespace-pre-wrap">
+                  <TableRow key={index}>
+                    <TableCell className="font-mono whitespace-pre-wrap">
                       {segment.source}
-                    </td>
-                    <td lang="ta" className="tamil">
+                    </TableCell>
+                    <TableCell lang="ta" className="tamil">
                       {segment.target}
-                    </td>
-                    <td>{segment.kind}</td>
-                    <td className="font-mono">{segment.score.toFixed(3)}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>{segment.kind}</TableCell>
+                    <TableCell className="font-mono">
+                      {segment.score.toFixed(3)}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
-      <details className="border-t border-border pt-3">
-        <summary className="text-sm font-semibold">Personal dictionary</summary>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="muted-text p-3 text-sm">
+              Select a candidate to see its explanation.
+            </p>
+          )}
+        </CollapsibleContent>
+      </Collapsible>
+      <Collapsible className="border-t border-border pt-3">
+        <CollapsibleTrigger render={<Button variant="outline" />}>
+          Personal dictionary
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id={memoryId}
+              nativeButton
+              render={<button type="button" />}
               checked={remember}
-              onChange={(event) => toggleMemory(event.target.checked)}
+              onCheckedChange={toggleMemory}
             />
-            Remember single-word selections
-          </label>
+            <label htmlFor={memoryId}>Remember single-word selections</label>
+          </div>
           <Button
             variant="outline"
             disabled={!remember}
@@ -388,8 +432,8 @@ function Playground() {
           >
             Reset
           </Button>
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   );
 }
@@ -416,8 +460,7 @@ function Comparison() {
       <h1 className="text-2xl font-semibold">Decoder comparison</h1>
       <label className="grid max-w-lg gap-1 text-sm font-semibold">
         Roman input
-        <input
-          className="field"
+        <Input
           maxLength={512}
           value={input}
           onChange={(event) => {
@@ -433,7 +476,7 @@ function Comparison() {
             className="grid gap-2 rounded-md border border-border p-3"
           >
             <h2 className="font-semibold">{label}</h2>
-            {ms !== undefined && <Timing ms={ms} />}
+            <Timing ms={ms} />
             <ol className="list-decimal pl-5">
               {results.map(({ text }) => (
                 <li className="tamil break-all" key={text} lang="ta">
@@ -488,32 +531,32 @@ function Evaluation() {
             ))}
           </dl>
           <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  <th>Input</th>
-                  <th>Category</th>
-                  <th>Top candidate</th>
-                  <th>Reference</th>
-                  <th>Rank</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Input</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Top candidate</TableHead>
+                  <TableHead>Reference</TableHead>
+                  <TableHead>Rank</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.rows.map((row) => (
-                  <tr key={row.roman}>
-                    <td>{row.roman}</td>
-                    <td>{row.group}</td>
-                    <td lang="ta" className="tamil">
+                  <TableRow key={row.roman}>
+                    <TableCell>{row.roman}</TableCell>
+                    <TableCell>{row.group}</TableCell>
+                    <TableCell lang="ta" className="tamil">
                       {row.top}
-                    </td>
-                    <td lang="ta" className="tamil">
+                    </TableCell>
+                    <TableCell lang="ta" className="tamil">
                       {row.expected.join(' / ')}
-                    </td>
-                    <td>{row.rank || '—'}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>{row.rank || '—'}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </>
       )}
@@ -565,11 +608,8 @@ function Findings() {
 }
 
 export function Workbench() {
-  const [section, setSection] =
-    useState<(typeof sections)[number]>('Playground');
-  const [dark, setDark] = useState(false);
   return (
-    <div className="workbench" data-theme={dark ? 'dark' : 'light'}>
+    <Tabs defaultValue="Playground" className="workbench">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
@@ -579,41 +619,41 @@ export function Workbench() {
             <p className="text-lg font-semibold">Tamil Transliteration</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="muted-text text-xs">Local processing</span>
-            <Button variant="outline" onClick={() => setDark(!dark)}>
-              {dark ? 'Light theme' : 'Dark theme'}
-            </Button>
+            <span className="muted-text hidden text-xs sm:inline">
+              Local processing
+            </span>
+            <ThemeChoice />
           </div>
         </div>
-        <nav
-          aria-label="Workbench"
-          className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 sm:px-6"
-        >
-          {sections.map((name) => (
-            <button
-              key={name}
-              aria-current={section === name ? 'page' : undefined}
-              onClick={() => setSection(name)}
-              className="border-b-2 border-transparent px-3 py-2 text-sm font-medium hover:bg-muted aria-[current=page]:border-primary aria-[current=page]:text-primary"
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <TabsList aria-label="Workbench" className="flex-wrap">
+            {sections.map((name) => (
+              <TabsTrigger key={name} value={name}>
+                {name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <div hidden={section !== 'Playground'}>
+        <TabsContent value="Playground" keepMounted>
           <Playground />
-        </div>
-        {(section === 'Models' ||
-          section === 'Binary' ||
-          section === 'Dictionary') && (
-          <ResearchPanel key={section} section={section} />
-        )}
-        {section === 'Compare' && <Comparison />}
-        {section === 'Evaluation' && <Evaluation />}
-        {section === 'Research' && <Findings />}
+        </TabsContent>
+        {(['Models', 'Binary', 'Dictionary'] as const).map((section) => (
+          <TabsContent key={section} value={section}>
+            <ResearchPanel section={section} />
+          </TabsContent>
+        ))}
+        <TabsContent value="Compare">
+          <Comparison />
+        </TabsContent>
+        <TabsContent value="Evaluation">
+          <Evaluation />
+        </TabsContent>
+        <TabsContent value="Research">
+          <Findings />
+        </TabsContent>
       </main>
-    </div>
+    </Tabs>
   );
 }
