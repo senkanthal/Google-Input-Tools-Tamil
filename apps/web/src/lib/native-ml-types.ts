@@ -10,6 +10,7 @@ export type NativeMlResponse =
       kind: 'decoded';
       id: number;
       rows: { text: string; score: number }[];
+      tokens: { source: string; start: number; candidates: string[] }[];
       ms: number;
     }
   | { kind: 'decode-error'; id: number; error: string };

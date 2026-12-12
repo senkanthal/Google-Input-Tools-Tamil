@@ -14,7 +14,7 @@ test('transliterates without network requests and renders an explanation', async
     if (!request.url().startsWith('http://127.0.0.1:3799/'))
       external.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/playground');
   const input = page.getByRole('textbox', { name: 'Roman input' });
   await expect(input).toHaveValue('vanakkam');
   await page.getByRole('combobox', { name: 'Theme' }).click();
@@ -33,7 +33,7 @@ test('transliterates without network requests and renders an explanation', async
 test('reads browser-local synthetic lookup records in a worker', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/playground');
   await page.getByRole('tab', { name: 'Models', exact: true }).click();
   await page.getByLabel('Research file').setInputFiles({
     name: 'lookup.bin',
@@ -52,7 +52,7 @@ test('reads browser-local synthetic lookup records in a worker', async ({
 test('validates a local model, applies it, and selects a Base UI decoder by keyboard', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/playground');
   await page.getByText('Model · Senkanthal rules').click();
   const model = page.getByLabel('Import independent model JSON');
   await model.setInputFiles({
@@ -87,7 +87,7 @@ test('loads the authored example model in the playground while offline', async (
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('/playground');
   const input = page.getByRole('textbox', { name: 'Roman input' });
   await input.fill('ka');
   await page.getByRole('button', { name: 'Model · Senkanthal rules' }).click();
@@ -102,7 +102,7 @@ test('loads the authored example model in the playground while offline', async (
 test('performs browser-local dictionary prefix and exact lookups', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/playground');
   await page.getByRole('tab', { name: 'Dictionary', exact: true }).click();
   const bytes = createIndexedDictionaryFixture({
     alphabet: ['அ', 'க'],
@@ -137,7 +137,7 @@ test('holds the playground layout through typing, status changes, and theme swit
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/playground');
   const input = page.getByRole('textbox', { name: 'Roman input' });
   const explanation = page.getByRole('button', {
     name: 'Candidate explanation',
@@ -173,7 +173,7 @@ test('keeps research results in place and supports keyboard tab navigation', asy
   page,
 }) => {
   await page.setViewportSize({ width: 1100, height: 800 });
-  await page.goto('/');
+  await page.goto('/playground');
   const playground = page.getByRole('tab', { name: 'Playground' });
   await playground.focus();
   await page.keyboard.press('ArrowRight');

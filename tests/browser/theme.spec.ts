@@ -10,7 +10,7 @@ test('follows the system theme and preserves an explicit theme across reloads', 
     }
   });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/');
+  await page.goto('/playground');
 
   const root = page.locator('html');
   const theme = page.getByRole('combobox', { name: 'Theme' });

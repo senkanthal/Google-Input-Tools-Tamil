@@ -64,13 +64,25 @@ self.addEventListener(
       const pack = model;
       if (!pack) throw new Error('Load a Native ML pack first.');
       const start = performance.now();
-      const rows = decodeOfflineMlText(data.text, (token) =>
-        decodeOfflineMlToken(token, pack, data.limit)
-      );
+      const ranked = new Map<string, ReturnType<typeof decodeOfflineMlToken>>();
+      const rows = decodeOfflineMlText(data.text, (token) => {
+        const matches = decodeOfflineMlToken(token, pack, data.limit);
+        ranked.set(token, matches);
+        return matches;
+      });
+      const tokens = Array.from(
+        data.text.matchAll(/\p{Script=Latin}[\p{Script=Latin}\p{Mark}]*/gu),
+        (match) => ({
+          source: match[0],
+          start: match.index,
+          candidates: ranked.get(match[0])?.map((item) => item.text) ?? [],
+        })
+      ).filter((token) => token.candidates.length);
       respond({
         kind: 'decoded',
         id: data.id,
         rows,
+        tokens,
         ms: performance.now() - start,
       });
     } catch (error) {

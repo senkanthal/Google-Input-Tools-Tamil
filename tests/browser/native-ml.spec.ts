@@ -57,7 +57,7 @@ test('Native ML reads a local pack, preserves literal text and keeps token candi
     if (!request.url().startsWith('http://127.0.0.1:3799/'))
       external.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/playground');
   const roman = page.getByRole('textbox', { name: 'Roman input' });
   const output = page.locator('output');
   await chooseDecoder(page, 'Native ML');
