@@ -84,6 +84,7 @@ function sortNativeRankedRows<T>(
     function fillHole(hole: number, size: number, value: T) {
       const floor = hole;
       for (let right = 2 * hole + 2; right <= size; right = 2 * hole + 2) {
+        // The native min-heap moves the right child up when both weights tie.
         const child =
           right === size || score(first + right - 1) < score(first + right)
             ? right - 1

@@ -4,7 +4,10 @@ import {
   decodeUserDATrieFile,
   encodeUserDATrieFile,
 } from '@research/native/user-datrie-envelope';
-import { userDATrieHistoryCandidates } from '@research/native/user-datrie-history';
+import {
+  createUserDATrieWildcardCursor,
+  userDATrieHistoryCandidates,
+} from '@research/native/user-datrie-history';
 import { expect, test } from 'bun:test';
 
 const entry = (source: string, target: string, count: number) => ({
@@ -150,4 +153,67 @@ test('wildcard result order crosses the initial buffer and both refill boundarie
   expect(exactHistory.map(({ text }) => text)).toEqual(
     [...ka, ...kb].map(({ target }) => target)
   );
+});
+
+test('seeks to the last wildcard result and walks backward across terminals and refills', () => {
+  const ka = Array.from({ length: 23 }, (_, i) =>
+    entry('kan', `a${i}`, 23 - i)
+  );
+  const kb = Array.from({ length: 12 }, (_, i) =>
+    entry('kit', `b${i}`, 12 - i)
+  );
+  const fixture = createSyntheticUserDATrie([
+    ...kb,
+    ...ka,
+    entry('ka', 'wrong length', 1),
+  ]);
+  const cursor = createUserDATrieWildcardCursor(fixture, 'k**');
+  expect(cursor.current()?.text).toBe('a0');
+  const backward: string[] = [];
+  for (let row = cursor.last(); row; row = cursor.previous())
+    backward.push(row.text);
+  expect(backward).toEqual(
+    [...kb.slice().reverse(), ...ka.slice().reverse()].map(
+      ({ target }) => target
+    )
+  );
+  expect(cursor.previous()).toBeUndefined();
+  expect(cursor.next()?.text).toBe('a0');
+  expect(cursor.first()?.text).toBe('a0');
+  expect(cursor.last()?.text).toBe('b11');
+  expect(cursor.next()).toBeUndefined();
+  expect(cursor.previous()?.text).toBe('b11');
+});
+
+test('backtracks the rightmost wildcard first using stored ordinals', () => {
+  const fixture = createSyntheticUserDATrie([
+    entry('ka1', 'a1', 40),
+    entry('kb1', 'b1', 30),
+    entry('ka2', 'a2', 20),
+    entry('kb2', 'b2', 10),
+  ]);
+  const header = fixture.trie.header;
+  const one = '1'.charCodeAt(0);
+  const two = '2'.charCodeAt(0);
+  const oneOrdinal = header[0x114 + one]!;
+  const twoOrdinal = header[0x114 + two]!;
+  header[0x14 + oneOrdinal] = two;
+  header[0x14 + twoOrdinal] = one;
+  header[0x114 + one] = twoOrdinal;
+  header[0x114 + two] = oneOrdinal;
+  const cursor = createUserDATrieWildcardCursor(fixture, 'k**');
+  expect([
+    cursor.last()?.text,
+    cursor.previous()?.text,
+    cursor.previous()?.text,
+    cursor.previous()?.text,
+  ]).toEqual(['b1', 'b2', 'a1', 'a2']);
+  expect(cursor.previous()).toBeUndefined();
+  const empty = createUserDATrieWildcardCursor(fixture, 'k***');
+  expect([
+    empty.current(),
+    empty.last(),
+    empty.previous(),
+    empty.next(),
+  ]).toEqual([undefined, undefined, undefined, undefined]);
 });

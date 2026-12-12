@@ -12,6 +12,14 @@ export function userDATrieHistoryCandidates(
   components: UserDATrieComponents,
   source: string
 ): { exactHistory: Candidate[]; prefixHistory: Candidate[] } {
+  return replayHistory(components, source, false);
+}
+
+function replayHistory(
+  components: UserDATrieComponents,
+  source: string,
+  wildcardOnly: boolean
+): { exactHistory: Candidate[]; prefixHistory: Candidate[] } {
   const header = components.trie.header;
   const wildcard = new DataView(
     header.buffer,
@@ -30,6 +38,9 @@ export function userDATrieHistoryCandidates(
     return { exactHistory: [], prefixHistory: [] };
   }
 
+  const hasWildcard = query.some((byte) => !ordinals[byte]);
+  if (wildcardOnly && !hasWildcard)
+    return { exactHistory: [], prefixHistory: [] };
   const rows = readUserDATrieEntries(components);
   function inAlphabetOrder(matches: typeof rows, tag: 4 | 5): Candidate[] {
     return matches
@@ -48,7 +59,7 @@ export function userDATrieHistoryCandidates(
       .map(({ row }) => ({ text: row.target, score: 1, tag }));
   }
 
-  if (query.some((byte) => !ordinals[byte])) {
+  if (hasWildcard) {
     const matching = rows.filter((row) => {
       const key = encoder.encode(row.source);
       return (
@@ -67,5 +78,33 @@ export function userDATrieHistoryCandidates(
       rows.filter((row) => row.source.startsWith(source)),
       5
     ),
+  };
+}
+
+/** Replays the wildcard cursor's visible moves, with matches materialized up front. */
+export function createUserDATrieWildcardCursor(
+  components: UserDATrieComponents,
+  pattern: string
+) {
+  const { exactHistory: rows } = replayHistory(components, pattern, true);
+  let index = 0;
+  return {
+    current: () => rows[index],
+    first() {
+      index = 0;
+      return rows[index];
+    },
+    last() {
+      index = rows.length - 1;
+      return rows[index];
+    },
+    next() {
+      if (rows.length && index < rows.length) index++;
+      return rows[index];
+    },
+    previous() {
+      if (rows.length && index >= 0) index--;
+      return rows[index];
+    },
   };
 }

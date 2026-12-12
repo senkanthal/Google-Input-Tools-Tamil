@@ -14,6 +14,14 @@ Preferred virtual addresses refer to the DLL pinned in [native decoder evidence]
 
 The [completion replay](word-completion.ts) takes decoded text and encoded key bytes from authored fixtures and uses the shared partition and heap moves with the signed-weight comparator. The 32-row and 33-row fixtures differ by one real target, with a seed marker present in both. After marker removal, the 31 visible rows retain byte order within weight ties, while the 32 visible rows show the partition permutation. The 41-row and 42-row fixtures also exercise the pivot change. These are synthetic permutations derived from the static sort and the supplied seed order. The existing [ranking replay](ranking-replay.ts) covers the later merge and protects learned prefix rows during tail trimming.
 
+### Heap fallback
+
+The handoff at `0x10026430`–`0x10026432` occurs when the inherited budget reaches zero and the current subrange still contains more than 32 rows. A short subrange still uses insertion sort. `0x1002651a` calls the heap builder at `0x10026fa0`, which starts at the last parent (`floor(length / 2) − 1`) and works back to index zero. `0x1002707d` passes each parent's saved row into the hole adjustment routine at `0x10027840`.
+
+`0x1002784f` computes the right-child index as `2 × hole + 2`. When both children exist, `0x10027867`–`0x1002787b` calls the strict comparator with the right child first and moves the left child up only if the right weight is greater. Equal children therefore promote the right child. If only the left child exists, `0x100278c4`–`0x10027900` promotes it. Once the hole reaches a leaf, the helper at `0x10027930` rises toward the original hole only while the parent outweighs the saved row (`0x1002795f`–`0x1002796a`). An equal saved row stays in the current hole. The drain at `0x10027100` calls `0x100279f0` to save the final row, write the heap root into its slot, and refill the root with that saved row over the remaining heap. Moving the smallest weight to the end on each drain step produces descending weight order.
+
+The [heap fixture](../../tests/unit/completion-heap.test.ts) starts the sorter with a normal 144-row budget. Its authored weights keep one partition large through the sequence `144, 108, 81, 60, 45, 33, 24, 18, 13, 9, 6, 4, 3, 1, 0`. The replay falls back on `rows[110..144)` with 34 rows still pending. The six trailing equal weights have IDs `118, 76, 97, 55, 34, 139`. Changing the replay to choose the left child on ties changes that permutation.
+
 ## Reproduce locally
 
 Use the [native analysis setup](README.md#reproduce-locally) to read the DLL as data. The test does not depend on the DLL.
@@ -29,6 +37,9 @@ bun run research:native disasm 0x10026540 320
 bun run research:native disasm 0x100263f0 265
 bun run research:native disasm 0x100269f0 710
 bun run research:native disasm 0x10026ee0 180
-bun run research:native disasm 0x10027870 210
-bun test tests/unit/word-completion.test.ts
+bun run research:native disasm 0x10026fa0 315
+bun run research:native disasm 0x10027100 96
+bun run research:native disasm 0x10027840 430
+bun run research:native disasm 0x100279f0 225
+bun test tests/unit/word-completion.test.ts tests/unit/completion-heap.test.ts
 ```
