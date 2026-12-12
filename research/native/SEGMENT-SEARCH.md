@@ -25,7 +25,7 @@ The expander memoizes the right-substring result (`0x10040b87`–`0x10040c30`, `
 
 The join loops between `0x10040d8e` and `0x10040ef6` take the Cartesian product of left and right results. They concatenate target strings through `0x1003d410` and add the product of the two accumulated scores to the combined target (`0x10040e50`–`0x10040e84`). Thus matching strings can accumulate evidence from multiple splits or types. A separate join path through `0x10041090` checks the target alphabet's `VOWEL_SUPPRESSOR` static mapping and boundary-symbol predicates (`0x100412d0`–`0x100415d4`). If the checks pass, it constructs an additional target string and adds 1.5 times the pair's score product (`0x10041251`–`0x10041286`).
 
-After segment expansion returns, `0x1003fe60` extracts and orders the generated candidates. Its call to `0x1003fc80` can reweight them through the indexed word dictionary before the Soundex check. The [ranking trace](RANKING.md#statistical-ml-ranking) follows this handoff and the merge with direct lookups.
+The [ML insertion trace](ML-FEED.md) follows the exact sequence in which target vectors, recursive results and join variants feed the score accumulator. After segment expansion returns, `0x1003fe60` extracts and orders the generated candidates. Its call to `0x1003fc80` can reweight them through the indexed word dictionary before the Soundex check. The [ranking trace](RANKING.md#statistical-ml-ranking) follows this handoff and the merge with direct lookups.
 
 ## Soundex check
 

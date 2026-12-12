@@ -11,7 +11,7 @@ The addresses below refer to the [pinned Tamil plugin](README.md). The first ML 
 
 ## Handoff to sorting
 
-The extraction loop loads the sentinel's successor at `0x1003fbd6`–`0x1003fbdf` and follows the forward pointer at `0x1003fc52`. It divides each score by the target byte length and copies the key and binary32 score into the candidate vector. The first score sort follows the extraction call at `0x1003ff7d`–`0x1003ff9b`. Equal-score input order therefore depends on the insertion and growth history of this accumulator. Recursive expansion, cached segment maps and pruning determine the sequence reaching it. [Segment search](SEGMENT-SEARCH.md)
+The extraction loop loads the sentinel's successor at `0x1003fbd6`–`0x1003fbdf` and follows the forward pointer at `0x1003fc52`. It divides each score by the target byte length and copies the key and binary32 score into the candidate vector. The first score sort follows the extraction call at `0x1003ff7d`–`0x1003ff9b`. Equal-score input order therefore depends on the insertion and growth history of this accumulator. The [ML insertion trace](ML-FEED.md) follows the recursive expansion, cached maps and pruning that supply the sequence.
 
 The [synthetic replay](ml-accumulator.ts) models normal-sized accumulator maps using caller-supplied stored scores. The [fixtures](../../tests/unit/ml-accumulator.test.ts) isolate finite normal scores and valid UTF-8 target strings. One inserts a ninth distinct key and shows two colliding keys becoming neighbors after growth, while a short sort preserves their new order when every normalized score is equal. This establishes the recovered order for the supplied insertion sequence. Native execution and real-input candidate parity remain unmeasured.
 
