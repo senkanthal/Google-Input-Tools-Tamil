@@ -166,6 +166,7 @@ export function compileOfflineSoundex(model: unknown) {
   }
   return {
     variants,
+    hasRulesFor: (language: string) => (tables.get(language)?.size ?? 0) > 0,
     matches(
       sourceLanguage: string,
       source: string,

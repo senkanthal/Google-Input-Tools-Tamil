@@ -1,7 +1,10 @@
 /GoogleInputTamil/
 /research/local/
+/resources/tamil-native-ml/*
+!/resources/tamil-native-ml/README.md
 /test-results/
 **/.next/
+**/.next-native-ml/
 **/out/
 **/next-env.d.ts
 bun.lock

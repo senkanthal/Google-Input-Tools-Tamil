@@ -8,8 +8,10 @@ const config = [
   globalIgnores([
     'GoogleInputTamil/**',
     'research/local/**',
+    'resources/tamil-native-ml/**',
     'test-results/**',
     '**/.next/**',
+    '**/.next-native-ml/**',
     '**/out/**',
     '**/next-env.d.ts',
   ]),

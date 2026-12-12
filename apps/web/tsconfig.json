@@ -5,14 +5,19 @@
     "allowJs": true,
     "incremental": true,
     "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@research/native/*": ["../../research/native/*"]
+    }
   },
   "include": [
     "next-env.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-native-ml/types/**/*.ts",
+    ".next-native-ml/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "../../GoogleInputTamil", "../../research/local"]
 }

@@ -1,4 +1,4 @@
-import { Buffer } from 'node:buffer';
+import { compareBytes, utf8Encoder } from '@research/native/utf8-bytes';
 
 export type Candidate = { text: string; score: number; tag: number };
 export type HistoryRecord = {
@@ -87,7 +87,7 @@ export function replacesCompletionCutoff(
 ): boolean {
   const difference = (incoming.weight | 0) - (cutoff.weight | 0);
   return difference === 0
-    ? Buffer.compare(incoming.encodedKey, cutoff.encodedKey) > 0
+    ? compareBytes(incoming.encodedKey, cutoff.encodedKey) > 0
     : difference > 0;
 }
 
@@ -124,7 +124,10 @@ export function orderExactHistory(
     .sort(
       (left, right) =>
         stored(right) - stored(left) ||
-        Buffer.compare(Buffer.from(left.target), Buffer.from(right.target))
+        compareBytes(
+          utf8Encoder.encode(left.target),
+          utf8Encoder.encode(right.target)
+        )
     )
     .map(({ target }) => ({ text: target, score: 1, tag: 4 }));
 }

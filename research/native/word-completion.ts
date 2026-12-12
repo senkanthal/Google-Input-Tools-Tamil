@@ -1,10 +1,9 @@
-import { Buffer } from 'node:buffer';
-
 import {
   type Candidate,
   completionWeight,
 } from '@research/native/ranking-replay';
 import { sortNativeCompletionBatch } from '@research/native/ranking-sort';
+import { compareBytes, utf8Encoder } from '@research/native/utf8-bytes';
 
 type WordRow = { encodedKey: Uint8Array; text: string; weight: number };
 type WordPrefix = {
@@ -32,12 +31,12 @@ export function rankWordCompletions(
     const result = lookup(text);
     if (!result) continue;
 
-    const seedLength = Buffer.byteLength(text);
+    const seedLength = utf8Encoder.encode(text).length;
     let scanned = 0;
     const scored: WordRow[] = [];
     for (const row of result.rows) {
       const prefix = row.encodedKey.subarray(0, result.encodedSeed.length);
-      if (Buffer.compare(prefix, result.encodedSeed) !== 0) break;
+      if (compareBytes(prefix, result.encodedSeed) !== 0) break;
       if (row.encodedKey.length === result.encodedSeed.length) continue;
       if (scanned === maxScans) break;
       scanned++;
@@ -53,7 +52,7 @@ export function rankWordCompletions(
     scored.sort(
       (left, right) =>
         right.weight - left.weight ||
-        Buffer.compare(right.encodedKey, left.encodedKey)
+        compareBytes(right.encodedKey, left.encodedKey)
     );
     for (const row of scored.slice(0, countPerSeed)) {
       const weight = Math.min(row.weight, seedMarker - 1);
@@ -65,8 +64,12 @@ export function rankWordCompletions(
 
   // The native grouping sort leaves distinct targets in byte order before the score sort.
   const targets = [...bestByTarget]
-    .map(([text, weight]) => ({ text, weight, bytes: Buffer.from(text) }))
-    .sort((left, right) => Buffer.compare(left.bytes, right.bytes));
+    .map(([text, weight]) => ({
+      text,
+      weight,
+      bytes: utf8Encoder.encode(text),
+    }))
+    .sort((left, right) => compareBytes(left.bytes, right.bytes));
   return sortNativeCompletionBatch(targets)
     .filter(({ weight }) => weight !== seedMarker)
     .slice(0, countPerSeed)

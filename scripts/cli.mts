@@ -4,17 +4,14 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { compileOfflineAlphabet } from '@research/native/offline-alphabet';
-import { OfflineWordDictionary } from '@research/native/offline-dictionary';
 import { compileOfflineItrans } from '@research/native/offline-itrans';
 import {
+  compileOfflineMlPack,
   decodeOfflineMlToken,
+  readOfflineMlFiles,
   validateOfflineMlToken,
 } from '@research/native/offline-ml';
-import {
-  readOfflineAlphabetModel,
-  readOfflineSoundexModel,
-} from '@research/native/offline-models';
-import { compileOfflineSoundex } from '@research/native/offline-soundex';
+import { readOfflineAlphabetModel } from '@research/native/offline-models';
 import {
   Assets,
   engineDll,
@@ -355,41 +352,12 @@ async function run(): Promise<unknown> {
         validateOfflineMlToken(source);
         const limit = integer(values.limit, 5, 1, 20);
         const completions = integer(values.completions, 0, 0, limit - 1);
-        const [
-          lookup,
-          segments,
-          sourceAlphabetBytes,
-          targetAlphabetBytes,
-          soundexBytes,
-          dictionaryBytes,
-        ] = await Promise.all([
-          assets.read(languagePack + '/lookups_dictionary.bin'),
-          assets.read(languagePack + '/segment_mappings.bin'),
-          assets.read(languagePack + '/source_alphabet.bin', 1024 * 1024),
-          assets.read(languagePack + '/target_alphabet.bin', 1024 * 1024),
-          assets.read(languagePack + '/soundex_rules.bin', 1024 * 1024),
-          assets.read(languagePack + '/dictionary.raw'),
-        ]);
-        const targetAlphabet = compileOfflineAlphabet(
-          readOfflineAlphabetModel(targetAlphabetBytes)
+        const files = await readOfflineMlFiles((name, maxBytes) =>
+          assets.read(languagePack + '/' + name, maxBytes)
         );
         return decodeOfflineMlToken(
           source,
-          {
-            lookup,
-            segments,
-            sourceAlphabet: compileOfflineAlphabet(
-              readOfflineAlphabetModel(sourceAlphabetBytes)
-            ),
-            targetAlphabet,
-            soundex: compileOfflineSoundex(
-              readOfflineSoundexModel(soundexBytes)
-            ),
-            dictionary: new OfflineWordDictionary(
-              dictionaryBytes,
-              targetAlphabet.normalize
-            ),
-          },
+          compileOfflineMlPack(files),
           limit,
           completions
         );

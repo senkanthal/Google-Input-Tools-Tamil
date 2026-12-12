@@ -1,7 +1,6 @@
-import { Buffer } from 'node:buffer';
-
 import { replayMlAccumulator } from '@research/native/ml-accumulator';
 import { accumulateSegment } from '@research/native/ranking-replay';
+import { utf8Encoder } from '@research/native/utf8-bytes';
 
 type ScoredRow = { text: string; score: number };
 type SegmentType = 'PREFIX' | 'SIMPLE' | 'SUFFIX';
@@ -113,7 +112,7 @@ export function replayMlFeed(
     if (whole) sourceWeight = 2;
     else if (type === 'SUFFIX') {
       sourceWeight = Math.fround(
-        Math.fround(sourceWeight) * Buffer.byteLength(text)
+        Math.fround(sourceWeight) * utf8Encoder.encode(text).length
       );
     }
     for (const target of row.targets) {

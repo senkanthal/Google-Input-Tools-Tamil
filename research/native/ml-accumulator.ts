@@ -1,4 +1,4 @@
-import { Buffer } from 'node:buffer';
+import { compareBytes, utf8Encoder } from '@research/native/utf8-bytes';
 
 type StoredScore = { text: string; score: number };
 type BucketRow = StoredScore & { bytes: Uint8Array; hash: number };
@@ -29,7 +29,7 @@ export function replayMlAccumulator(
     let position = bucket.length;
     while (position > 0) {
       const previous = bucket[position - 1]!;
-      const comparison = Buffer.compare(row.bytes, previous.bytes);
+      const comparison = compareBytes(row.bytes, previous.bytes);
       if (comparison === 0) {
         previous.score = row.score;
         return false;
@@ -42,7 +42,7 @@ export function replayMlAccumulator(
   }
 
   for (const { text, score } of updates) {
-    const bytes = Buffer.from(text);
+    const bytes = utf8Encoder.encode(text);
     if (
       !insert({
         text,

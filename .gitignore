@@ -1,7 +1,10 @@
 /GoogleInputTamil/
 /research/local/
+/resources/tamil-native-ml/*
+!/resources/tamil-native-ml/README.md
 node_modules/
 .next/
+.next-native-ml/
 out/
 .cache/
 *.tsbuildinfo

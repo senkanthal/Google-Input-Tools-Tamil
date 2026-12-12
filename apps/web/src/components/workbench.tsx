@@ -32,6 +32,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { localModel, selections } from '@/lib/local-model';
+import { bundledNativeMlVersion, useNativeMl } from '@/lib/use-native-ml';
 
 const sections = [
   'Playground',
@@ -47,6 +48,13 @@ const strategies = [
   { value: 'rules', label: 'Deterministic phonetic' },
   { value: 'itrans', label: 'ITRANS rules' },
 ] as const;
+type PlaygroundStrategy = Strategy | 'native-ml';
+const playgroundStrategies: { value: PlaygroundStrategy; label: string }[] = [
+  strategies[0],
+  strategies[1],
+  { value: 'native-ml', label: 'Native ML' },
+  strategies[2],
+];
 const storageKey = 'senkanthal-tamil-selections-v1';
 const independent = new TamilEngine();
 
@@ -64,7 +72,9 @@ function Timing({ ms }: { ms?: number }) {
 function Playground() {
   const memoryId = useId();
   const [input, setInput] = useState('vanakkam');
-  const [strategy, setStrategy] = useState<Strategy>('weighted');
+  const [strategy, setStrategy] = useState<PlaygroundStrategy>(
+    bundledNativeMlVersion ? 'native-ml' : 'weighted'
+  );
   const [limit, setLimit] = useState(5);
   const [selection, setSelection] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
@@ -72,12 +82,31 @@ function Playground() {
   const [personal] = useState(() => new PersonalDictionary());
   const [builtIn] = useState(() => new TamilEngine({ personal }));
   const [custom, setCustom] = useState<{ engine: TamilEngine; name: string }>();
-  const [candidates, setCandidates] = useState<readonly Candidate[]>(() =>
-    independent.transliterate('vanakkam', { explain: true })
+  const [independentCandidates, setCandidates] = useState<readonly Candidate[]>(
+    () => independent.transliterate('vanakkam', { explain: true })
   );
   const [ms, setMs] = useState<number>();
   const latest = useRef({ input, limit, remember });
   const importId = useRef(0);
+  const isNative = strategy === 'native-ml';
+  const native = useNativeMl(input, limit, isNative);
+  const decoded =
+    native.current?.kind === 'decoded' ? native.current : undefined;
+  const candidates: readonly Candidate[] = isNative
+    ? (decoded?.rows ?? [])
+    : independentCandidates;
+  const nativeStatus =
+    native.pack.kind === 'invalid'
+      ? `Native ML pack unavailable. ${native.pack.error}`
+      : native.pack.kind === 'missing'
+        ? 'Select the six Tamil pack files to use Native ML.'
+        : native.pack.kind === 'loading'
+          ? 'Reading the local Tamil pack…'
+          : native.current?.kind === 'decode-error'
+            ? `Native ML could not decode this input. ${native.current.error}`
+            : !decoded
+              ? 'Decoding with Native ML…'
+              : 'Tamil pack loaded locally.';
   const chosen = candidates[selection];
 
   function decode(
@@ -92,6 +121,8 @@ function Playground() {
       limit: nextLimit,
       remember: nextRemember,
     };
+    setSelection(0);
+    if (nextStrategy === 'native-ml') return;
     const start = performance.now();
     const ranked = decoder.transliterate(nextInput, {
       strategy: nextStrategy,
@@ -101,7 +132,6 @@ function Playground() {
     });
     setMs(performance.now() - start);
     setCandidates(ranked);
-    setSelection(0);
   }
 
   async function loadModel(file: File) {
@@ -190,13 +220,13 @@ function Playground() {
     <section className="grid gap-5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
         <h1 className="text-2xl font-semibold">Transliteration playground</h1>
-        <Timing ms={ms} />
+        <Timing ms={isNative ? decoded?.ms : ms} />
       </div>
       <div className="flex flex-wrap gap-4">
         <Choice
           label="Decoder"
           className="w-full sm:w-58"
-          items={[...strategies]}
+          items={playgroundStrategies}
           value={strategy}
           onChange={(next) => {
             setStrategy(next);
@@ -263,6 +293,32 @@ function Playground() {
           )}
         </CollapsibleContent>
       </Collapsible>
+      {isNative && (
+        <div className="grid gap-2 text-sm">
+          <label className="grid w-fit max-w-full gap-1 font-semibold">
+            Select Native ML pack files
+            <Input
+              type="file"
+              multiple
+              accept=".bin,.raw"
+              onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                if (files.length) {
+                  setSelection(0);
+                  native.load(files);
+                }
+                event.currentTarget.value = '';
+              }}
+            />
+          </label>
+          <p className="muted-text text-xs">
+            Choose dictionary.raw, lookups_dictionary.bin, segment_mappings.bin,
+            source_alphabet.bin, target_alphabet.bin, and soundex_rules.bin
+            together.
+          </p>
+          <p role="status">{nativeStatus}</p>
+        </div>
+      )}
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <label
           className="grid gap-1 text-sm font-semibold"
@@ -325,7 +381,9 @@ function Playground() {
         </h2>
         {candidates.length === 0 ? (
           <div className="muted-text h-51 px-3 py-4 text-sm">
-            Enter Roman text to see candidates.
+            {isNative && !decoded
+              ? 'Native ML candidates are unavailable.'
+              : 'Enter Roman text to see candidates.'}
           </div>
         ) : (
           <ol className="h-51 [scrollbar-gutter:stable] overflow-y-auto">
@@ -390,7 +448,9 @@ function Playground() {
             </Table>
           ) : (
             <p className="muted-text p-3 text-sm">
-              Select a candidate to see its explanation.
+              {isNative
+                ? 'Native ML shows candidate scores.'
+                : 'Select a candidate to see its explanation.'}
             </p>
           )}
         </CollapsibleContent>

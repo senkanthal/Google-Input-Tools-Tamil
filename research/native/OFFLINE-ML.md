@@ -12,6 +12,8 @@ Set `TAMIL_ASSET_ROOT` or pass `--assets ROOT` to select an alternate copy of th
 
 [Ranking trace](RANKING.md) · [Accumulator inputs](ML-FEED.md) · [Soundex inputs](SOUNDEX-INPUTS.md) · [Word completions](WORD-COMPLETION.md)
 
+In the standard web Playground, choose **Native ML** and select the six files listed above together. The [opt-in local build](../../resources/tamil-native-ml/README.md) opens in Native ML and loads its included pack over loopback. A browser worker compiles the pack in memory for the page session. Single-token candidates use the CLI order with completions set to zero. Phrases use the first candidate for each supported token and preserve the original whitespace, punctuation, and other text. Tokens with no candidates are left as typed.
+
 ## ITRANS mode
 
 `bun run cli native itrans TOKEN` loads `schemes/ITRANS_ta.scm` directly. It expands class rules and walks the resulting byte trie with case-sensitive input, then applies canonical rewrites from `target_alphabet.bin`. It accepts one token of up to 256 UTF-8 bytes and returns its scheme name and output text. [Canonical trace](CANONICAL.md)

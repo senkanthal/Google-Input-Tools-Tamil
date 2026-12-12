@@ -17,6 +17,10 @@ export class OfflineWordDictionary {
     this.#dictionary = new IndexedDictionary(bytes);
   }
 
+  validate() {
+    return this.#dictionary.validate();
+  }
+
   reweight(text: string): { text: string; weight: number } | undefined {
     text = this.normalize(text);
     if (!text) return undefined;
