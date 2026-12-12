@@ -3,6 +3,18 @@ import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { compileOfflineAlphabet } from '@research/native/offline-alphabet';
+import { OfflineWordDictionary } from '@research/native/offline-dictionary';
+import { compileOfflineItrans } from '@research/native/offline-itrans';
+import {
+  decodeOfflineMlToken,
+  validateOfflineMlToken,
+} from '@research/native/offline-ml';
+import {
+  readOfflineAlphabetModel,
+  readOfflineSoundexModel,
+} from '@research/native/offline-models';
+import { compileOfflineSoundex } from '@research/native/offline-soundex';
 import {
   Assets,
   engineDll,
@@ -34,6 +46,7 @@ const help = [
   'doctor | inventory | report',
   'hash PATH | inspect PATH [--offset N] [--limit N] | strings PATH [--match TEXT]',
   'protobuf inspect PATH [--depth N] | protobuf recover | native descriptors',
+  'native ml TOKEN [--limit N] [--completions N] | native itrans TOKEN [--assets ROOT]',
   'model validate | model stats | model show NAME',
   'dictionary inspect | dictionary validate | dictionary lookup WORD | dictionary prefix PREFIX [--limit N] | dictionary entries [--offset N] [--limit N]',
   'Private paths are relative to TAMIL_ASSET_ROOT or --assets. Add --json for JSON output.',
@@ -50,6 +63,7 @@ const {
     explain: { type: 'boolean' },
     strategy: { type: 'string' },
     limit: { type: 'string' },
+    completions: { type: 'string' },
     offset: { type: 'string' },
     depth: { type: 'string' },
     match: { type: 'string' },
@@ -336,6 +350,74 @@ async function run(): Promise<unknown> {
       }
       break;
     case 'native':
+      if (subcommand === 'ml') {
+        const source = rest.join(' ');
+        validateOfflineMlToken(source);
+        const limit = integer(values.limit, 5, 1, 20);
+        const completions = integer(values.completions, 0, 0, limit - 1);
+        const [
+          lookup,
+          segments,
+          sourceAlphabetBytes,
+          targetAlphabetBytes,
+          soundexBytes,
+          dictionaryBytes,
+        ] = await Promise.all([
+          assets.read(languagePack + '/lookups_dictionary.bin'),
+          assets.read(languagePack + '/segment_mappings.bin'),
+          assets.read(languagePack + '/source_alphabet.bin', 1024 * 1024),
+          assets.read(languagePack + '/target_alphabet.bin', 1024 * 1024),
+          assets.read(languagePack + '/soundex_rules.bin', 1024 * 1024),
+          assets.read(languagePack + '/dictionary.raw'),
+        ]);
+        const targetAlphabet = compileOfflineAlphabet(
+          readOfflineAlphabetModel(targetAlphabetBytes)
+        );
+        return decodeOfflineMlToken(
+          source,
+          {
+            lookup,
+            segments,
+            sourceAlphabet: compileOfflineAlphabet(
+              readOfflineAlphabetModel(sourceAlphabetBytes)
+            ),
+            targetAlphabet,
+            soundex: compileOfflineSoundex(
+              readOfflineSoundexModel(soundexBytes)
+            ),
+            dictionary: new OfflineWordDictionary(
+              dictionaryBytes,
+              targetAlphabet.normalize
+            ),
+          },
+          limit,
+          completions
+        );
+      }
+      if (subcommand === 'itrans') {
+        const source = rest.join(' ');
+        if (
+          !source ||
+          /[\s\u0000]/u.test(source) ||
+          Buffer.byteLength(source) > 256
+        ) {
+          throw new RangeError(
+            'Expected one ITRANS token of up to 256 UTF-8 bytes'
+          );
+        }
+        const [schemeBytes, targetAlphabetBytes] = await Promise.all([
+          assets.read(languagePack + '/schemes/ITRANS_ta.scm', 1024 * 1024),
+          assets.read(languagePack + '/target_alphabet.bin', 1024 * 1024),
+        ]);
+        const scheme = compileOfflineItrans(schemeBytes);
+        const alphabet = compileOfflineAlphabet(
+          readOfflineAlphabetModel(targetAlphabetBytes)
+        );
+        return {
+          scheme: scheme.name,
+          text: alphabet.canonicalize(scheme.transliterate(source)),
+        };
+      }
       if (subcommand === 'descriptors') {
         const dll = await assets.read(engineDll);
         return {

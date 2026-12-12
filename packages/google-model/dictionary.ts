@@ -93,6 +93,11 @@ export class IndexedDictionary {
     return null;
   }
 
+  encodeKey(word: string): Uint8Array | null {
+    const key = this.#encode(word);
+    return key && Uint8Array.from(key);
+  }
+
   prefix(prefix: string, limit: number): DictionaryEntry[] {
     requireNonnegativeInteger(limit, 'Limit');
     if (limit === 0) return [];

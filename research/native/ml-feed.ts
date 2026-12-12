@@ -30,6 +30,7 @@ export type MlFeedEvent =
 type MlFeedOptions = {
   rows: readonly MlFeedRow[];
   suffixLimit: number;
+  contributionLimit?: number;
   vowelSuppressor?: string;
   allowsVowelSuppressor?: (pair: MlFeedPair) => boolean;
 };
@@ -43,11 +44,15 @@ type Contribution =
       lengthFactor: 1 | 1.5;
     };
 
-function collect(contributions: Iterable<Contribution>): ScoredRow[] {
+function collect(
+  contributions: Iterable<Contribution>,
+  onContribution: () => void
+): ScoredRow[] {
   const scores = new Map<string, number>();
 
   function* updates(): Generator<ScoredRow> {
     for (const contribution of contributions) {
+      onContribution();
       const { text } = contribution;
       const previous = scores.get(text) ?? 0;
       const score =
@@ -70,7 +75,13 @@ function collect(contributions: Iterable<Contribution>): ScoredRow[] {
 /** Replays pre-normalization feeds for authored UTF-8 segments and finite scores. */
 export function replayMlFeed(
   source: string,
-  { rows, suffixLimit, vowelSuppressor, allowsVowelSuppressor }: MlFeedOptions
+  {
+    rows,
+    suffixLimit,
+    contributionLimit = Infinity,
+    vowelSuppressor,
+    allowsVowelSuppressor,
+  }: MlFeedOptions
 ): { rows: ScoredRow[]; events: MlFeedEvent[] } {
   if (!Number.isSafeInteger(suffixLimit) || suffixLimit < 1) {
     throw new RangeError('Expected a positive ML suffix limit');
@@ -83,6 +94,13 @@ export function replayMlFeed(
   for (const row of rows) segments[row.type].set(row.source, row);
   const suffixCache = new Map<string, ScoredRow[]>();
   const events: MlFeedEvent[] = [];
+  let contributions = 0;
+
+  function consumeContribution() {
+    if (++contributions > contributionLimit) {
+      throw new RangeError('ML feed exceeded its contribution limit');
+    }
+  }
 
   function* segment(
     type: SegmentType,
@@ -128,7 +146,7 @@ export function replayMlFeed(
       return cached;
     }
     events.push({ kind: 'suffix-miss', suffix });
-    let right = collect(suffixCandidates(suffix));
+    let right = collect(suffixCandidates(suffix), consumeContribution);
     if (right.length > suffixLimit) {
       // The native heap exposes the minimum among its suffixLimit active scores.
       const cutoff = right.map(({ score }) => score).sort((a, b) => b - a)[
@@ -157,7 +175,10 @@ export function replayMlFeed(
       if (offset === text.length) break;
       const leftSource = text.slice(0, offset);
       const rightSource = text.slice(offset);
-      const left = collect(leftCandidates(leftSource, initial));
+      const left = collect(
+        leftCandidates(leftSource, initial),
+        consumeContribution
+      );
       if (!left.length) continue;
       for (const rightRow of rightCandidates(rightSource)) {
         for (const leftRow of left) {
@@ -181,5 +202,5 @@ export function replayMlFeed(
     }
   }
 
-  return { rows: collect(expand(source, true)), events };
+  return { rows: collect(expand(source, true), consumeContribution), events };
 }

@@ -45,3 +45,14 @@ bun run cli report
 ```
 
 See [research status](research/STATUS.md), [evidence](research/EVIDENCE.md), [format specifications](research/FORMAT-SPECIFICATIONS.md), and [development and verification](docs/DEVELOPMENT.md).
+
+### Experimental offline compatibility
+
+With a local copy of the Tamil pack, try the statistical decoder or run the pack's case-sensitive ITRANS scheme directly:
+
+```sh
+bun run cli native ml vanakkam --limit 5 --completions 2
+bun run cli native itrans kA
+```
+
+Both commands read local pack data and return JSON. The statistical decoder accepts one lowercase ASCII token of up to 32 letters. See the [compatibility scope](research/native/OFFLINE-ML.md) for supported stages, flags, and verification limits.
