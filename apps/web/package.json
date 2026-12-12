@@ -1,6 +1,7 @@
 {
   "name": "@senkanthal/web",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "next dev --webpack --hostname 127.0.0.1",

@@ -1,14 +1,14 @@
-# Senkanthal Tamil Transliteration
+# Google-Input-Tools-Tamil
 
-Type Roman Tamil and get Tamil script. This independent project does not translate between languages and is not an official Google product.
+Type `vanakkam` to get **வணக்கம்**. The app converts Roman Tamil to Tamil script without translating the words.
 
-The typing app, HTTP API, CLI transliteration, and Playground examples work without external models. The public decoder uses Senkanthal’s experimental weighted spelling rules and small authored lexicon. There is no integrated IndicXlit model and no fallback to Google assets. Expect spelling and ranking errors, especially for names and vowel length.
+The app, API, CLI and Playground examples work without a language pack. The experimental decoder uses weighted rules and a small dictionary. It can miss names and long vowels. It uses neither IndicXlit nor Google assets.
 
-**Release status** — v0.1.0 awaits owner approval of a project license. See [third-party assets](THIRD_PARTY.md).
+Independent project, unaffiliated with Google. [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
 ## Run locally
 
-With Bun 1.4.5 and Node.js 24 installed:
+Requires Bun 1.4.5 and Node.js 24.
 
 ```sh
 bun install --frozen-lockfile
@@ -17,11 +17,13 @@ bun run cli compare "puthiya malar"
 bun run dev
 ```
 
-Open [the typing app](http://127.0.0.1:3000/) or [the research Playground](http://127.0.0.1:3000/playground). Typing runs in the browser after a 180 ms pause. Tab to a spelling and press Enter or Space to choose it. Choices remain attached to the same word at the same position. Clipboard access requires localhost or HTTPS.
+Open [the typing app](http://127.0.0.1:3000/) or [the research Playground](http://127.0.0.1:3000/playground). The browser updates the output 180 ms after you stop typing. Tab to a spelling and press Enter or Space to select it. Editing another word keeps your choice if the original word stays in place. Copy requires localhost or HTTPS.
 
-For local Native ML typing, follow the [private build instructions](resources/tamil-native-ml/README.md). Both pages default to Native ML in that build. It processes lowercase ASCII words up to 32 letters and leaves unsupported words unchanged. The HTTP API stays on public rules. Never distribute the private build.
+The [private build](resources/tamil-native-ml/README.md) defaults to Native ML on both pages. It leaves words unchanged unless they contain only lowercase ASCII letters and are at most 32 letters long. The API still uses the public rules.
 
-For production verification use a clean checkout without private assets or Native ML environment flags.
+## Verify the public build
+
+Use a clean checkout without private assets or Native ML environment flags.
 
 ```sh
 bun run check
@@ -33,7 +35,7 @@ bun run start
 
 ## HTTP API
 
-The same Next.js server handles POST requests. In another terminal run
+With the server running, try this request in another terminal.
 
 ```sh
 curl -X POST http://127.0.0.1:3000/api/v1/transliterate \
@@ -41,12 +43,14 @@ curl -X POST http://127.0.0.1:3000/api/v1/transliterate \
   -d '{"text":"enna!","limit":2}'
 ```
 
-Send a UTF-8 JSON object of at most 8192 bytes with only these fields.
+Send up to 8,192 bytes of UTF-8 JSON. Only two fields are accepted.
 
-- Required `text` is a string of 0–512 UTF-16 code units.
-- Optional `limit` is an integer from 1 through 10, default 5.
+| Field   | Type             | Limits                              |
+| ------- | ---------------- | ----------------------------------- |
+| `text`  | Required string  | 0–512 UTF-16 code units             |
+| `limit` | Optional integer | 1–10 candidates per word, default 5 |
 
-A 200 response contains the first-ranked spelling for each ASCII letter run in `text`. Other characters pass through unchanged. Each token includes its original spelling, zero-based UTF-16 input offset and up to `limit` spellings in rank order.
+On success (200), `text` uses the top spelling for each run of ASCII letters. Tamil, whitespace, punctuation and all other characters stay unchanged. Each token gives the original word, its zero-based UTF-16 offset and its ranked spellings.
 
 ```json
 {
@@ -56,24 +60,31 @@ A 200 response contains the first-ranked spelling for each ASCII letter run in `
 }
 ```
 
-POST errors have the shape `{"error":{"code":"invalid_request"}}`. Codes are `unsupported_media_type` (415, expected application/json), `body_too_large` (413), `invalid_json` (400, unreadable body, UTF-8 or JSON), and `invalid_request` (400, schema violation).
+Errors use the form `{"error":{"code":"invalid_request"}}`.
+
+| HTTP | Code                     | Cause                                            |
+| ---- | ------------------------ | ------------------------------------------------ |
+| 400  | `invalid_json`           | Unreadable body, invalid UTF-8 or malformed JSON |
+| 400  | `invalid_request`        | Missing, unknown or invalid fields               |
+| 413  | `body_too_large`         | Body exceeds 8,192 bytes                         |
+| 415  | `unsupported_media_type` | Expected `Content-Type: application/json`        |
 
 The handler does not store or log text and sends `Cache-Control: no-store`. Before exposing it publicly, enforce per-client rate and concurrency limits, body limits and timeouts at the proxy. Disable body capture in access logs, tracing and error reporting.
 
-## Authored resources
+## Engine resources
 
-The engine loads its rules, lexicon, and holdout from [`packages/engine/resources/`](packages/engine/resources/). The Playground's **Load example model** button uses the same independent model as the CLI example command. The CLI and the Evaluation view use the same holdout corpus.
+The CLI and Playground share the [rules, dictionary, example model and evaluation corpus](packages/engine/resources/). In the Playground, select **Load example model** to try it.
 
 ```sh
 bun run cli resources example-model --json
 bun run cli resources holdout --json
 ```
 
-Reusable authored binary fixtures live in [`tests/fixtures/`](tests/fixtures/). For their provenance and the private research input boundary, see [License and provenance](research/LICENSE-AND-PROVENANCE.md).
+Tests use [synthetic fixtures](tests/fixtures/). See [how the data was created](research/LICENSE-AND-PROVENANCE.md).
 
 ## Research
 
-Original assets are read-only inputs in `GoogleInputTamil/`. Use `TAMIL_ASSET_ROOT` or `--assets` for an alternate copy with the same two inner directories. Files are read by dedicated CLI commands or manually opened through the browser file picker. Local reports go in `research/local/`.
+Keep the original files read-only in `GoogleInputTamil/`. To use another copy with the same directory structure, set `TAMIL_ASSET_ROOT` or pass `--assets`. Use the research CLI or select files in the Playground. Reports go in `research/local/`.
 
 ```sh
 bun run cli doctor
@@ -93,11 +104,11 @@ See [research status](research/STATUS.md), [evidence](research/EVIDENCE.md), [fo
 
 ### Experimental offline compatibility
 
-With a local copy of the Tamil pack, try the statistical decoder or run the pack's case-sensitive ITRANS scheme directly:
+These commands require a local pack and return JSON. ITRANS is case-sensitive.
 
 ```sh
 bun run cli native ml vanakkam --limit 5 --completions 2
 bun run cli native itrans kA
 ```
 
-Both commands read local pack data and return JSON. The statistical decoder accepts one lowercase ASCII token of up to 32 letters. See the [compatibility scope](research/native/OFFLINE-ML.md) for supported stages, flags, and verification limits.
+The statistical decoder accepts one lowercase ASCII token of up to 32 letters. See the [compatibility scope](research/native/OFFLINE-ML.md) for supported stages, flags, and verification limits.

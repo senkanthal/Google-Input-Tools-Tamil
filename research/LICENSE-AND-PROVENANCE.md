@@ -1,7 +1,10 @@
 # License and provenance
 
-The supplied Windows assets and language packs are research inputs with unresolved redistribution rights. They stay outside tracked files, package contents and production output. Generated outputs that include model records, detailed extracted strings, descriptors or disassembly belong in `research/local/`.
+The [MIT License](../LICENSE) covers the original Google-Input-Tools-Tamil code, documentation, [engine resources](../packages/engine/resources/) and [test fixtures](../tests/fixtures/).
 
-The Apache 2.0 upstream repository was studied at a pinned commit and its code was not copied. The borrowed tooling conventions are configuration practices. The [engine resources](../packages/engine/resources/) contain the rules, lexicon, held-out evaluation corpus, and an example model authored for this workspace. Common spellings shared with observed lookup examples have their own linguistic provenance. The [test fixtures](../tests/fixtures/) construct synthetic model and dictionary bytes from authored values. The workbench uses shadcn-style components with Base UI and `cn`. Dependency licenses live with the installed packages and the exact versions in `bun.lock`.
+- The rules, dictionary, evaluation corpus and example model were written for this project. Some common spellings also appear in the Windows pack.
+- Tests construct synthetic model and dictionary bytes.
+- The project used [Google’s Apache 2.0 repository](DECODER-ARCHITECTURE.md#upstream-reference) as a reference. No upstream code was copied.
+- The Playground uses shadcn-style components with Base UI and `cn`.
 
-A repository-wide distribution license and any determination regarding the supplied proprietary assets are pending owner review.
+Keep Windows assets and language packs out of Git, packages and public builds. Write extracted records, strings, descriptors and disassembly to `research/local/`. See [third-party notices](../THIRD_PARTY.md).

@@ -1,10 +1,15 @@
 # Decoder architecture
 
-## Senkanthal engine
+## Google-Input-Tools-Tamil engine
 
-Roman runs are handled independently while existing Tamil, whitespace, numbers and punctuation are preserved. The deterministic strategies take the longest compatible rule, with a context-sensitive initial Tamil nasal in the phonetic strategy. The weighted strategy builds possible edges over Roman offsets and retains the best bounded set of normalized outputs for each offset. It adds per-edge heuristic scores and log probabilities for supplied weighted mappings. Explicit dictionary and selected user entries are independently scored whole-word paths. The final sort uses descending score and binary lexical tie-breaking.
+The engine decodes each Roman word separately and preserves Tamil, spaces, numbers and punctuation.
 
-The model constructor accepts independently supplied mapping and dictionary entries. A trace retains source and target segments, origins and contributions. The scoring model is experimental and the holdout corpus is small. ITRANS coverage and region-sensitive behavior are partial.
+- Deterministic strategies choose the longest matching rule. The phonetic strategy also uses context to choose the initial Tamil nasal.
+- Weighted search keeps the highest-scoring normalized outputs at each input offset. It combines rule scores with log probabilities from supplied mappings. Dictionary entries and selected user spellings compete as whole words. Higher scores rank first, with binary lexical order breaking ties.
+
+The constructor accepts custom mappings and dictionary entries. Traces show each source segment, its output, origin and score contribution.
+
+Scoring is experimental. The evaluation corpus is small, and ITRANS and regional variants have partial coverage.
 
 ## Upstream reference
 

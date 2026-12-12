@@ -1,6 +1,8 @@
-# Tamil Protobuf model relationships
+# Google-Input-Tools-Tamil: Tamil Protobuf model relationships
 
-Run `bun research/models/profile.mts` from the repository root with the supplied assets available. The script decodes each model with the recovered proto2 descriptors and reads the indexed dictionary token header. It writes input SHA-256 hashes, aggregate counts, and exact exceptions to the ignored `research/local/models/profile.json`. The profile uses the `TAMIL_ASSET_ROOT` override supported by the existing CLI. The observations below apply to the pack identified by those hashes.
+Run `bun research/models/profile.mts` from the repository root. Set `TAMIL_ASSET_ROOT` if the pack is outside the default directory.
+
+The script decodes models with recovered proto2 descriptors and reads the indexed dictionary token header. It saves SHA-256 hashes, counts and exceptions in `research/local/models/profile.json`. The results below apply only to the files identified by those hashes.
 
 ## Segment mappings
 

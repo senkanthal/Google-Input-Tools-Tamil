@@ -1,21 +1,15 @@
-# Native decoder evidence
+# Google-Input-Tools-Tamil: Native decoder evidence
 
 These addresses belong to the x86 PE32 `GoogleInputTools/t13n_ime_plugin.dll` with SHA-256 `fbbbe82cec3490e41e5b2024dddede0fc5ea8272c0c195378149385448d3ae83`. Addresses are preferred-image virtual addresses at base `0x10000000`. Subtract the base to get an RVA. The commands read the DLL as data and the legacy binary is never loaded or executed.
 
 ## Decoding and ranking traces
 
-Follow-up traces cover the [Canonical scheme compiler and decoder](CANONICAL.md),
-[the packaged ITRANS asset and loader](PACK-SCHEME.md), [default scheme selection](SCHEME-DEFAULT.md),
-[Windows scheme settings](SCHEME-SETTINGS.md), [Soundex input preprocessing](SOUNDEX-INPUTS.md),
-[non-ASCII lowercasing](NON-ASCII-CASE.md), [Soundex variant matching](SOUNDEX.md),
-[user dictionary learning and precedence](HISTORY.md), and
-[user dictionary persistence](HISTORY-PERSISTENCE.md). The [DATrie format trace](DATRIE-FORMAT.md)
-documents a populated synthetic round trip with the nested fingerprints.
-The [ranking details](RANKING-DETAILS.md) cover tie permutations, rounding and history precedence with synthetic fixtures.
-The [Windows host trace](X87-HOST.md) and [plugin attach trace](X87-PLUGIN.md) follow the x87 control word from process startup to decoder dispatch.
-The [word completion trace](WORD-COMPLETION.md) follows prefix seeds, duplicate removal and the final score sort. The [DATrie envelope trace](DATRIE-ENVELOPE.md) covers selector acceptance and the native empty-backend layout.
-The [DATrie wildcard trace](DATRIE-WILDCARD.md) follows byte matching, forward refills and exact-history ordering.
-The [DATrie index trace](DATRIE-MUTATION.md) and [trie cell trace](DATRIE-CELLS.md) cover insertion, deletion and reuse. The [ML insertion trace](ML-FEED.md) follows segment contributions into the [accumulator](ML-ACCUMULATOR.md) and the first score sort.
+- **Schemes** · [Canonical compiler and decoder](CANONICAL.md), [ITRANS loader](PACK-SCHEME.md), [default selection](SCHEME-DEFAULT.md), [Windows settings](SCHEME-SETTINGS.md)
+- **Soundex** · [Input preprocessing](SOUNDEX-INPUTS.md), [non-ASCII lowercasing](NON-ASCII-CASE.md), [variant matching](SOUNDEX.md)
+- **User dictionary** · [Learning and precedence](HISTORY.md), [persistence](HISTORY-PERSISTENCE.md)
+- **DATrie** · [Synthetic round trip and nested fingerprints](DATRIE-FORMAT.md), [selector and empty layout](DATRIE-ENVELOPE.md), [wildcards and history order](DATRIE-WILDCARD.md), [index updates](DATRIE-MUTATION.md), [cell reuse](DATRIE-CELLS.md)
+- **Ranking** · [Segment contributions](ML-FEED.md), [accumulation and initial sort](ML-ACCUMULATOR.md), [ties, rounding and history precedence](RANKING-DETAILS.md), [word completion](WORD-COMPLETION.md)
+- **x87 control word** · [Windows startup](X87-HOST.md), [plugin initialization and decoder dispatch](X87-PLUGIN.md)
 
 | Trace                               | Verified behavior                                                                                                                                                                                                                              |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,6 +1,7 @@
 {
   "name": "google-input-tools-tamil",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.4.5",
   "workspaces": [
