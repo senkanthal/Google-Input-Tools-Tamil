@@ -23,7 +23,9 @@ The [accumulator trace](ML-ACCUMULATOR.md) describes how a stream of insertions 
 
 For an authored example, assume the left and right maps traverse as `[a, b]` and `[x, y]`. With the variant available only for the first pair, the join submits `ax`, `a` + suppressor + `x`, `bx`, `ay`, `by` in that order. This is the event sequence given those traversals. The accumulator's bucket rules determine what order the score sort then sees.
 
-This trace establishes control flow, model row order and the order of submissions for a given model and input. Exact candidate parity on real input remains unmeasured. See [segment search](SEGMENT-SEARCH.md) for model layout and contribution arithmetic.
+When a suffix map exceeds the bound `K`, the cutoff is the `K`th-highest stored score. The heap helper first fills `K + 1` slots, moves its minimum to the last slot, and adjusts the heap over the first `K` slots (`0x1001b16c`–`0x1001b1da`). Further scores replace the root only when strictly larger, using that last slot as scratch (`0x1001b1f1`–`0x1001b27e`). The cutoff accessor returns the root (`0x1001b30c`–`0x1001b311`). The rebuild's strict comparison keeps at most `K − 1` scores. A suffix already at `K` bypasses pruning.
+
+The [synthetic feed replay](ml-feed.ts) accepts an already normalized source, authored UTF-8 segment rows with finite scores, and a caller-supplied vowel-suppressor predicate. It derives the cutoff by ranking a copy of the stored scores and feeds survivors into a fresh accumulator in their old traversal order. It records cache lookups, pruning, and join submissions and returns the accumulator's rows before normalization. The [tests](../../tests/unit/ml-feed.test.ts) exercise shared suffix caching, the pruning cutoff and ties, and the order of ordinary and suppressor joins. Exact candidate parity on real input remains unmeasured. See [segment search](SEGMENT-SEARCH.md) for model layout and contribution arithmetic.
 
 ## Reproduce locally
 
@@ -39,5 +41,7 @@ bun run research:native disasm 0x10040850 2100
 bun run research:native disasm 0x10041090 1360
 bun run research:native disasm 0x1002bc40 79
 bun run research:native disasm 0x10041600 590
+bun run research:native disasm 0x1001b120 501
 bun run research:native disasm 0x10041990 258
+bun test tests/unit/ml-feed.test.ts
 ```
