@@ -8,7 +8,11 @@ Preferred virtual addresses refer to the DLL pinned in [native decoder evidence]
 4. The first sort groups exact decoded target bytes in ascending order and sorts descending signed weights within each group (`0x10024ca0`–`0x10024d12`, `0x100250e6`–`0x100250f0`). The duplicate pass keeps the first member of each group (`0x10026540`–`0x10026677`). A marker therefore wins against any real row that decoded to either seed, including when that real row came from the other seed or carried the original maximum weight.
 5. The helper sorts the unique targets by signed weight descending, deletes the leading marker rows and applies the same completion count to the combined result (`0x10025139`–`0x10025143`, `0x10025205`–`0x10025293`, `0x1002532d`–`0x1002534d`). With at most 32 unique targets, including markers, the final sort uses stable insertion, so the remaining equal-weight rows retain ascending UTF-8 target-byte order (`0x1002641e`, `0x100264d7`–`0x100264e4`, `0x100271f3`–`0x1002721e`). Above that boundary the native partition may reorder ties. Surviving weights eventually become binary32 candidate scores in the caller's shared merge (`0x1003b399`–`0x1003b3a2`).
 
-The [short-batch replay](word-completion.ts) receives decoded text and encoded key bytes from authored fixtures. It models the retained rows and final visible order through the insertion-sort boundary. The existing [ranking replay](ranking-replay.ts) covers the later merge and protects learned prefix rows during tail trimming.
+### Large batches and ties
+
+`0x10025143` enters `0x100263f0` with the number of unique targets, including seed markers. Its comparator at `0x10024d20` compares the signed 32-bit weight at `+0x38` with strict `setg`. `0x10026440` partitions at `0x100269f0`. The equal-pivot band grows as each side advances, and swaps between the band and the remaining ranges can move equal-weight rows away from their incoming target-byte order. The pivot helper at `0x10026ee0` uses first, middle and last through 41 rows. From 42 rows it sorts three spaced triples and then their median values. The recursive budget is reduced to `floor(budget / 2) + floor(budget / 4)` at `0x10026445`–`0x10026453`. The exhausted-budget path at `0x100264f4` builds and drains a heap. Its child selector at `0x10027870` selects the right child when the left and right weights compare equal.
+
+The [completion replay](word-completion.ts) takes decoded text and encoded key bytes from authored fixtures and uses the shared partition and heap moves with the signed-weight comparator. The 32-row and 33-row fixtures differ by one real target, with a seed marker present in both. After marker removal, the 31 visible rows retain byte order within weight ties, while the 32 visible rows show the partition permutation. The 41-row and 42-row fixtures also exercise the pivot change. These are synthetic permutations derived from the static sort and the supplied seed order. The existing [ranking replay](ranking-replay.ts) covers the later merge and protects learned prefix rows during tail trimming.
 
 ## Reproduce locally
 
@@ -23,5 +27,8 @@ bun run research:native disasm 0x1002532d 128
 bun run research:native disasm 0x10024ca0 148
 bun run research:native disasm 0x10026540 320
 bun run research:native disasm 0x100263f0 265
+bun run research:native disasm 0x100269f0 710
+bun run research:native disasm 0x10026ee0 180
+bun run research:native disasm 0x10027870 210
 bun test tests/unit/word-completion.test.ts
 ```

@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 
-import { rankShortWordCompletions } from '@research/native/word-completion';
+import { rankWordCompletions } from '@research/native/word-completion';
 import { expect, test } from 'bun:test';
 
 const row = (encodedKey: string, text: string, weight: number) => ({
@@ -11,7 +11,7 @@ const row = (encodedKey: string, text: string, weight: number) => ({
 
 test('queries the first two non-custom seeds and suppresses all decoded copies of those seeds', () => {
   const queried: string[] = [];
-  const ranked = rankShortWordCompletions(
+  const ranked = rankWordCompletions(
     [
       { text: 'ignored custom token', tag: 2 },
       { text: 'a', tag: 4 },
@@ -48,7 +48,7 @@ test('queries the first two non-custom seeds and suppresses all decoded copies o
 });
 
 test('uses encoded bytes for bounded retention and decoded UTF-8 bytes for short output ties', () => {
-  const ranked = rankShortWordCompletions([{ text: 'a', tag: 0 }], 2, () => ({
+  const ranked = rankWordCompletions([{ text: 'a', tag: 0 }], 2, () => ({
     encodedSeed: Buffer.from('x'),
     rows: [
       row('xa', 'discarded despite sorting first as text', 7),
@@ -64,7 +64,7 @@ test('uses encoded bytes for bounded retention and decoded UTF-8 bytes for short
 });
 
 test('applies the length penalty using the source byte length and caps across seeds', () => {
-  const ranked = rankShortWordCompletions(
+  const ranked = rankWordCompletions(
     [
       { text: 'அ', tag: 0 },
       { text: 'b', tag: 5 },
@@ -96,9 +96,43 @@ test('excludes the exact seed and visits the first 20,000 strict matches only', 
     }
   }
   expect(
-    rankShortWordCompletions([{ text: 'seed', tag: 0 }], 1, () => ({
+    rankWordCompletions([{ text: 'seed', tag: 0 }], 1, () => ({
       encodedSeed: Buffer.from('x'),
       rows: rows(),
     }))
   ).toEqual([{ text: '19999', weight: 19_999 }]);
+});
+
+test('counts the seed marker at the 32-to-33 row partition boundary', () => {
+  function order(count: number) {
+    const rows = Array.from({ length: count }, (_, index) => {
+      const text = String(index).padStart(2, '0');
+      return row(`x${text}`, text, index === 1 || index === 30 ? 2 : 1);
+    });
+    return rankWordCompletions(
+      [{ text: 'zz', tag: 0 }],
+      count,
+      () => ({
+        encodedSeed: Buffer.from('x'),
+        rows,
+      }),
+      false
+    )
+      .map(({ text }) => text)
+      .join(' ');
+  }
+
+  expect(order(31)).toBe(
+    '01 30 00 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29'
+  );
+  expect(order(32)).toBe(
+    '01 30 03 04 05 06 07 08 09 10 11 12 13 14 15 00 17 18 19 20 21 22 23 24 25 26 27 28 29 02 31 16'
+  );
+  // With the seed included, the second batch uses the three-triple pivot.
+  expect(order(40)).toBe(
+    '01 30 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 00 21 22 23 24 25 26 27 28 29 02 31 32 33 34 35 36 37 38 39 20'
+  );
+  expect(order(41)).toBe(
+    '01 30 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 00 02 32 33 34 35 31 37 38 39 40 36'
+  );
 });

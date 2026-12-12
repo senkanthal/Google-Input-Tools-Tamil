@@ -14,6 +14,7 @@ documents a populated synthetic round trip with the nested fingerprints.
 The [ranking details](RANKING-DETAILS.md) cover tie permutations, rounding and history precedence with synthetic fixtures.
 The [Windows host trace](X87-HOST.md) and [plugin attach trace](X87-PLUGIN.md) follow the x87 control word from process startup to decoder dispatch.
 The [word completion trace](WORD-COMPLETION.md) follows prefix seeds, duplicate removal and the final score sort. The [DATrie envelope trace](DATRIE-ENVELOPE.md) covers selector acceptance and the native empty-backend layout.
+The [DATrie wildcard trace](DATRIE-WILDCARD.md) follows byte matching, forward refills and exact-history ordering.
 
 | Trace                               | Verified behavior                                                                                                                                                                                                                              |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

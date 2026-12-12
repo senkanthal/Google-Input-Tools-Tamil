@@ -71,10 +71,83 @@ test('uses the serialized alphabet ordinal and handles invalid or empty literal 
       ({ text }) => text
     )
   ).toEqual(['க', 'கண்', 'கை']);
-  for (const prefix of ['', '*', 'ka*', 'kaz', 'ka\0']) {
+  for (const prefix of ['', '*', 'kaz*', 'kaz', 'ka\0']) {
     expect(userDATrieHistoryCandidates(fixture, prefix)).toEqual({
       exactHistory: [],
       prefixHistory: [],
     });
   }
+});
+
+test('wildcard exact lookup uses the stored wildcard and alphabet order before slot order', () => {
+  const fixture = createSyntheticUserDATrie([
+    entry('cat', 'cat first slot', 1),
+    entry('cat', 'cat second slot', 9),
+    entry('car', 'car', 3),
+    entry('can', 'can', 20),
+    entry('ca', 'too short', 30),
+    entry('cats', 'too long', 40),
+  ]);
+  const header = fixture.trie.header;
+  new DataView(header.buffer).setUint32(4, '%'.charCodeAt(0), true);
+  const n = 'n'.charCodeAt(0);
+  const t = 't'.charCodeAt(0);
+  const nOrdinal = header[0x114 + n]!;
+  const tOrdinal = header[0x114 + t]!;
+  header[0x14 + nOrdinal] = t;
+  header[0x14 + tOrdinal] = n;
+  header[0x114 + n] = tOrdinal;
+  header[0x114 + t] = nOrdinal;
+  const { components } = decodeUserDATrieFile(
+    encodeUserDATrieFile(42n, fixture)
+  );
+
+  const expected = ['cat first slot', 'cat second slot', 'car', 'can'];
+  const history = userDATrieHistoryCandidates(components, 'ca%');
+  expect(history.exactHistory).toEqual(
+    expected.map((text) => ({ text, score: 1, tag: 4 }))
+  );
+  expect(history.prefixHistory).toEqual([]);
+  expect(userDATrieHistoryCandidates(components, 'ca*').exactHistory).toEqual(
+    []
+  );
+  expect(
+    assembleStatisticalBatches({
+      ...history,
+      lookup: [{ text: 'can', score: 100, tag: 0 }],
+      limit: 5,
+      completionCount: 2,
+      historyEnabled: true,
+    }).map(({ text, tag }) => [text, tag])
+  ).toEqual(expected.map((text) => [text, 4]));
+});
+
+test('adjacent wildcards consume one UTF-8 byte each', () => {
+  const fixture = createSyntheticUserDATrie([
+    entry('a', 'one byte', 1),
+    entry('ab', 'two bytes', 1),
+    entry('abc', 'three ASCII bytes', 1),
+    entry('அ', 'one Tamil scalar', 1),
+    entry('அa', 'four bytes', 1),
+  ]);
+  const matches = (pattern: string) =>
+    userDATrieHistoryCandidates(fixture, pattern).exactHistory.map(
+      ({ text }) => text
+    );
+  expect(matches('*')).toEqual(['one byte']);
+  expect(matches('**')).toEqual(['two bytes']);
+  expect(matches('***')).toEqual(['three ASCII bytes', 'one Tamil scalar']);
+  expect(matches('அ*')).toEqual(['four bytes']);
+  expect(matches('*z')).toEqual([]);
+  expect(matches('*\0')).toEqual([]);
+});
+
+test('wildcard result order crosses the initial buffer and both refill boundaries', () => {
+  const ka = Array.from({ length: 23 }, (_, i) => entry('ka', `a${i}`, 23 - i));
+  const kb = Array.from({ length: 12 }, (_, i) => entry('kb', `b${i}`, 12 - i));
+  const fixture = createSyntheticUserDATrie([...kb, ...ka]);
+  const { exactHistory } = userDATrieHistoryCandidates(fixture, 'k*');
+  expect(exactHistory.map(({ text }) => text)).toEqual(
+    [...ka, ...kb].map(({ target }) => target)
+  );
 });

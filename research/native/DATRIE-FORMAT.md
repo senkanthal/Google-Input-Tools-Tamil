@@ -55,7 +55,7 @@ The research codec in [user-datrie.ts](user-datrie.ts) builds a fixture with the
 | tamil  | தமிழ்   |     7 | Yes      |
 | தமிழ்   | tamil  |     3 | No       |
 
-The fixtures are independently authored. Additional cases cover a source with multiple targets, sources that share a trie prefix, and one-slot, two-slot and extended free index ranges. The byte-level encoder preserves the supplied component headers and bodies. The row reader checks the literal UTF-8 path and the linked records, index and trie data. Native allocator execution, wildcard-query replay, and interoperability with a native-written file remain unverified.
+The fixtures are independently authored. Additional cases cover a source with multiple targets, sources that share a trie prefix, and one-slot, two-slot and extended free index ranges. The byte-level encoder preserves the supplied component headers and bodies. The row reader checks the literal UTF-8 path and the linked records, index and trie data. The [wildcard trace](DATRIE-WILDCARD.md) covers forward exact queries on synthetic dictionaries. Native allocator execution and interoperability with a native-written file remain unverified.
 
 ## Reproduce locally
 

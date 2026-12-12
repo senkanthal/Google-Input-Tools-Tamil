@@ -8,4 +8,4 @@
 6. Does Authenticode validation succeed against current trust stores and timestamp policy? The PE certificate table establishes presence only.
 7. How should the authored engine cover regional spellings, productive Sandhi, proper names, non-ASCII Roman input and the complete ITRANS grammar?
 8. Does a native-written populated user dictionary decode and re-encode byte-for-byte? The [DATrie format](native/DATRIE-FORMAT.md) and [envelope](native/DATRIE-ENVELOPE.md) traces verify framing, initialized empty state and populated records with authored fixtures.
-9. Which real completion inputs produce more than 32 distinct decoded targets after per-seed selection? The [completion trace](native/WORD-COMPLETION.md) replays the verified short-batch ordering, while larger native partitions can permute equal scores.
+9. Which real completion inputs produce more than 32 distinct decoded targets after per-seed selection? The [completion trace](native/WORD-COMPLETION.md) replays the recovered short and large batch sorts with authored rows.

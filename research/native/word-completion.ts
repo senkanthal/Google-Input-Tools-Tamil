@@ -4,6 +4,7 @@ import {
   type Candidate,
   completionWeight,
 } from '@research/native/ranking-replay';
+import { sortNativeCompletionBatch } from '@research/native/ranking-sort';
 
 type WordRow = { encodedKey: Uint8Array; text: string; weight: number };
 type WordPrefix = {
@@ -14,8 +15,8 @@ type WordPrefix = {
 const maxScans = 20_000;
 const seedMarker = 0x7fffffff;
 
-/** Replays completion through the final insertion sort for at most 32 distinct targets. */
-export function rankShortWordCompletions(
+/** Replays completion through the final signed-weight sort and combined cap. */
+export function rankWordCompletions(
   candidates: readonly Pick<Candidate, 'text' | 'tag'>[],
   countPerSeed: number,
   lookup: (seed: string) => WordPrefix | undefined,
@@ -28,7 +29,6 @@ export function rankShortWordCompletions(
   const seeds = candidates.filter(({ tag }) => tag !== 2).slice(0, 2);
   for (const { text } of seeds) {
     bestByTarget.set(text, seedMarker);
-    if (text.length === 0) continue;
     const result = lookup(text);
     if (!result) continue;
 
@@ -63,18 +63,12 @@ export function rankShortWordCompletions(
     }
   }
 
-  if (bestByTarget.size > 32) {
-    throw new RangeError(
-      'Completion replay covers at most 32 distinct targets including seeds'
-    );
-  }
-  // After target-byte sorting and deduplication, the short signed-score sort is stable.
-  return [...bestByTarget]
-    .sort(
-      ([left, aScore], [right, bScore]) =>
-        bScore - aScore || Buffer.compare(Buffer.from(left), Buffer.from(right))
-    )
-    .filter(([, weight]) => weight !== seedMarker)
+  // The native grouping sort leaves distinct targets in byte order before the score sort.
+  const targets = [...bestByTarget]
+    .map(([text, weight]) => ({ text, weight, bytes: Buffer.from(text) }))
+    .sort((left, right) => Buffer.compare(left.bytes, right.bytes));
+  return sortNativeCompletionBatch(targets)
+    .filter(({ weight }) => weight !== seedMarker)
     .slice(0, countPerSeed)
-    .map(([text, weight]) => ({ text, weight }));
+    .map(({ text, weight }) => ({ text, weight }));
 }

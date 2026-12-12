@@ -5,8 +5,22 @@ export function sortNativeMlBatch<T extends Scored>(input: readonly T[]): T[] {
   if (input.some(({ score }) => Number.isNaN(score))) {
     throw new RangeError('ML sort requires ordered scores');
   }
+  return sortNativeRankedRows(input, (row) => Math.fround(row.score));
+}
+
+/** Replays the completion vector sort with the native signed integer comparator. */
+export function sortNativeCompletionBatch<T extends { weight: number }>(
+  input: readonly T[]
+): T[] {
+  return sortNativeRankedRows(input, (row) => row.weight | 0);
+}
+
+function sortNativeRankedRows<T>(
+  input: readonly T[],
+  weightOf: (row: T) => number
+): T[] {
   const rows = input.slice();
-  const score = (index: number) => Math.fround(rows[index]!.score);
+  const score = (index: number) => weightOf(rows[index]!);
 
   function swap(left: number, right: number) {
     [rows[left], rows[right]] = [rows[right]!, rows[left]!];
@@ -79,7 +93,7 @@ export function sortNativeMlBatch<T extends Scored>(input: readonly T[]): T[] {
       }
       while (hole > floor) {
         const parent = Math.floor((hole - 1) / 2);
-        if (Math.fround(value.score) >= score(first + parent)) break;
+        if (weightOf(value) >= score(first + parent)) break;
         rows[first + hole] = rows[first + parent]!;
         hole = parent;
       }
