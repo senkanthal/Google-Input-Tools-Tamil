@@ -4,6 +4,7 @@ import {
 } from '@research/native/user-datrie';
 import {
   decodeUserDATrieFile,
+  decodeUserDictionaryFile,
   encodeUserDATrieFile,
   userDATrieFingerprint,
 } from '@research/native/user-datrie-envelope';
@@ -16,6 +17,63 @@ test('matches a bitwise DATrie fingerprint calculation on authored bytes', () =>
   expect(userDATrieFingerprint()).toBe(0xab0547580daac74en);
   expect(userDATrieFingerprint(bytes.subarray(0, 4), bytes.subarray(4))).toBe(
     0x5a5471e180e83b7fn
+  );
+});
+
+test('accepts the selector-zero placeholder and ignores its padding', () => {
+  const header = Uint8Array.of(
+    0xde,
+    0xad,
+    0xbe,
+    0xef,
+    0xa1,
+    0x62,
+    0x7c,
+    0x65,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  );
+  const padded = new Uint8Array(0x100000);
+  padded.set(header);
+  padded[16] = 0xff;
+  const expected = {
+    selector: 0,
+    headerWord: 0xefbeadde,
+    timestamp,
+    bytesRead: 16,
+  } as const;
+  expect(decodeUserDictionaryFile(header)).toEqual(expected);
+  expect(decodeUserDictionaryFile(padded)).toEqual(expected);
+  expect(decodeUserDictionaryFile(new Uint8Array(0x100000))).toEqual({
+    selector: 0,
+    headerWord: 0,
+    timestamp: 0n,
+    bytesRead: 16,
+  });
+  expect(() => decodeUserDATrieFile(header)).toThrow('no serialized DATrie');
+  expect(() => decodeUserDictionaryFile(header.subarray(0, 15))).toThrow(
+    'Truncated user dictionary wrapper'
+  );
+});
+
+test('ignores the leading word of selector one but requires exact file consumption', () => {
+  const file = encodeUserDATrieFile(timestamp, createSyntheticUserDATrie());
+  new DataView(file.buffer).setUint32(0, 0xffffffff, true);
+  expect(decodeUserDATrieFile(file).headerWord).toBe(0xffffffff);
+  const withTrailer = new Uint8Array(file.length + 1);
+  withTrailer.set(file);
+  expect(() => decodeUserDictionaryFile(withTrailer)).toThrow(
+    'Unexpected bytes after user DATrie payload'
+  );
+  file[12] = 2;
+  expect(() => decodeUserDictionaryFile(file)).toThrow(
+    'Unsupported user dictionary selector'
   );
 });
 

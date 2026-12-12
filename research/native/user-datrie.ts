@@ -213,13 +213,47 @@ function readIndex(component: UserDATrieComponent): Map<number, number> {
   }
 
   const active = new Map<number, number>();
-  for (let slot = firstIndexSlot; slot < slots; slot++) {
-    const value = values.getUint32(slot * 4, true);
-    if (value >= activeFlag) {
+  let free = 0;
+  for (;;) {
+    const descriptor = values.getUint32(free * 4, true);
+    const next = descriptor >>> 2;
+    const inlineLength = descriptor & 3;
+    if (
+      descriptor >= activeFlag ||
+      (inlineLength === 3 && free + 2 >= slots) ||
+      (next !== 0 && (next <= free || next >= slots))
+    ) {
+      throw formatError('index free range descriptor');
+    }
+    const length =
+      inlineLength === 3
+        ? values.getUint32((free + 2) * 4, true)
+        : inlineLength;
+    const end = free + length;
+    const activeStart = Math.max(end, firstIndexSlot);
+    const activeEnd = next === 0 ? slots : next;
+    if (
+      length < (free === 0 ? firstIndexSlot : Math.max(inlineLength, 1)) ||
+      activeStart > activeEnd
+    ) {
+      throw formatError('index free range bounds');
+    }
+    for (let slot = free + 1; slot < end; slot++) {
+      if (values.getUint32(slot * 4, true) >= activeFlag) {
+        throw formatError('active index slot inside a free range');
+      }
+    }
+
+    for (let slot = activeStart; slot < activeEnd; slot++) {
+      const value = values.getUint32(slot * 4, true);
+      if (value < activeFlag) {
+        throw formatError('index slot outside the free ranges');
+      }
       active.set(slot, value & valueMask);
     }
+    if (next === 0) return active;
+    free = next;
   }
-  return active;
 }
 
 function readTrie(component: UserDATrieComponent): Map<string, number> {
@@ -268,6 +302,14 @@ function readTrie(component: UserDATrieComponent): Map<string, number> {
     const ancestor = parent(cell);
     if (ancestor < 1 || ancestor >= cellCount || freeCells.has(ancestor)) {
       throw formatError('trie parent');
+    }
+    let branch = ancestor;
+    for (let depth = 1; branch !== rootCell; depth++) {
+      if (depth > keyLengthLimit) throw formatError('trie cell ancestry');
+      branch = parent(branch);
+      if (branch < 1 || branch >= cellCount || freeCells.has(branch)) {
+        throw formatError('trie cell ancestry');
+      }
     }
     if (base(ancestor) !== cell) {
       continue;
@@ -378,13 +420,19 @@ const syntheticEntries: readonly UserDATrieEntry[] = [
   { source: 'தமிழ்', target: 'tamil', count: 3, isModified: false },
 ];
 
-function createSyntheticTrie(keys: readonly Uint8Array[]): UserDATrieComponent {
+function createSyntheticTrie(
+  ranges: ReadonlyMap<string, number>
+): UserDATrieComponent {
+  const keys = [...ranges].map(([source, range]) => ({
+    bytes: encoder.encode(source),
+    range,
+  }));
   const cellCount = 256;
   const header = new Uint8Array(layout.trie.headerSize);
   const fields = view(header);
-  const symbols = [...new Set([0, ...keys.flatMap((key) => [...key])])].sort(
-    (a, b) => a - b
-  );
+  const symbols = [
+    ...new Set([0, ...keys.flatMap(({ bytes }) => [...bytes])]),
+  ].sort((a, b) => a - b);
   fields.setUint32(4, wildcard, true);
   fields.setUint32(8, keys.length, true);
   fields.setUint32(12, cellCount, true);
@@ -415,20 +463,21 @@ function createSyntheticTrie(keys: readonly Uint8Array[]): UserDATrieComponent {
     return base;
   }
 
-  const firstLabels = keys.map((key) => key[0]!);
-  const rootBase = allocate(rootCell, firstLabels);
-  keys.forEach((path, index) => {
-    let parent = rootBase + firstLabels[index]!;
-    for (const label of path.slice(1)) {
-      parent = allocate(parent, [label]) + label;
+  function place(parent: number, paths: typeof keys, depth: number) {
+    const children = new Map<number, typeof keys>();
+    for (const key of paths) {
+      const label = key.bytes[depth] ?? 0;
+      const branch = children.get(label) ?? [];
+      branch.push(key);
+      children.set(label, branch);
     }
-    const terminal = allocate(parent, [0]);
-    cells.setInt32(
-      terminal * cellSize,
-      rangeValue(firstIndexSlot + index, 1),
-      true
-    );
-  });
+    const base = allocate(parent, [...children.keys()]);
+    for (const [label, branch] of children) {
+      if (label === 0) cells.setUint32(base * cellSize, branch[0]!.range, true);
+      else place(base + label, branch, depth + 1);
+    }
+  }
+  place(rootCell, keys, 0);
 
   let previous = 0;
   for (let cell = 2; cell < cellCount; cell++) {
@@ -442,14 +491,47 @@ function createSyntheticTrie(keys: readonly Uint8Array[]): UserDATrieComponent {
   return { integrity: 0n, header, body };
 }
 
-/** Builds a fixed, independently authored two-row fixture. */
-export function createSyntheticUserDATrie(): UserDATrieComponents {
-  const keys = syntheticEntries.map(({ source }) => encoder.encode(source));
-  const targets = syntheticEntries.map(({ target }) => encoder.encode(target));
-  const chunks = syntheticEntries.map((row, index) => {
-    const source = keys[index]!;
-    const target = targets[index]!;
+/** Builds an independently authored fixture. Null rows reserve free index slots. */
+export function createSyntheticUserDATrie(
+  indexRows: readonly (UserDATrieEntry | null)[] = syntheticEntries
+): UserDATrieComponents {
+  const slots = firstIndexSlot + indexRows.length;
+  const indexHeader = new Uint8Array(layout.index.headerSize);
+  const indexBody = new Uint8Array(slots * 4);
+  const indexValues = view(indexBody);
+  view(indexHeader).setUint32(4, slots, true);
+
+  const freeRuns = [{ start: 0, length: firstIndexSlot }];
+  const chunks: Uint8Array[] = [];
+  const ranges = new Map<string, number>();
+  let used = 0;
+  indexRows.forEach((row, index) => {
+    const slot = firstIndexSlot + index;
+    if (!row) {
+      const previous = freeRuns.at(-1)!;
+      if (previous.start !== 0 && previous.start + previous.length === slot) {
+        previous.length++;
+      } else {
+        freeRuns.push({ start: slot, length: 1 });
+      }
+      return;
+    }
+    const source = encoder.encode(row.source);
+    const target = encoder.encode(row.target);
     const size = 8 + source.length + target.length;
+    if (
+      source.length === 0 ||
+      source.length > keyLengthLimit ||
+      source.includes(0) ||
+      source.includes(wildcard) ||
+      target.length === 0 ||
+      size > 0x3fff ||
+      !Number.isInteger(row.count) ||
+      row.count < 0 ||
+      row.count > valueMask
+    ) {
+      throw formatError('synthetic entry fields');
+    }
     const chunk = new Uint8Array(roundUp(size + 2, 4));
     const fields = view(chunk);
     fields.setUint16(0, size * 4 + 1, true);
@@ -458,34 +540,48 @@ export function createSyntheticUserDATrie(): UserDATrieComponents {
     fields.setUint32(6, row.count + (row.isModified ? activeFlag : 0), true);
     chunk.set(source, 10);
     chunk.set(target, 10 + source.length);
-    return chunk;
+    chunks.push(chunk);
+    indexValues.setUint32(slot * 4, activeFlag + used, true);
+    used += chunk.length;
+
+    const range = ranges.get(row.source);
+    if (range === undefined) {
+      ranges.set(row.source, rangeValue(slot, 1));
+    } else {
+      const start = Math.floor(range / rangeRadix);
+      const count = range % rangeRadix;
+      if (start + count !== slot) throw formatError('synthetic source range');
+      ranges.set(row.source, rangeValue(start, count + 1));
+    }
   });
 
-  const used = chunks.reduce((size, chunk) => size + chunk.length, 0);
+  freeRuns.forEach(({ start, length }, index) => {
+    const next = freeRuns[index + 1]?.start ?? 0;
+    indexValues.setUint32(start * 4, next * 4 + Math.min(3, length), true);
+    if (length >= 2)
+      indexValues.setUint32(
+        (start + 1) * 4,
+        freeRuns.at(index - 1)!.start,
+        true
+      );
+    if (length >= 3) indexValues.setUint32((start + 2) * 4, length, true);
+  });
+
   const recordHeader = new Uint8Array(layout.records.headerSize);
-  const recordBody = new Uint8Array(roundUp(used, 8));
+  const recordBody = new Uint8Array(Math.max(8, roundUp(used, 8)));
   view(recordHeader).setUint32(4, used, true);
   view(recordHeader).setUint32(8, recordBody.length, true);
   view(recordHeader).setUint32(12, chunks.length, true);
 
-  const slots = firstIndexSlot + chunks.length;
-  const indexHeader = new Uint8Array(layout.index.headerSize);
-  const indexBody = new Uint8Array(slots * 4);
-  view(indexHeader).setUint32(4, slots, true);
   let offset = 0;
-  chunks.forEach((chunk, index) => {
+  for (const chunk of chunks) {
     recordBody.set(chunk, offset);
-    view(indexBody).setUint32(
-      (firstIndexSlot + index) * 4,
-      activeFlag + offset,
-      true
-    );
     offset += chunk.length;
-  });
+  }
 
   return {
     records: { integrity: 0n, header: recordHeader, body: recordBody },
     index: { integrity: 0n, header: indexHeader, body: indexBody },
-    trie: createSyntheticTrie(keys),
+    trie: createSyntheticTrie(ranges),
   };
 }

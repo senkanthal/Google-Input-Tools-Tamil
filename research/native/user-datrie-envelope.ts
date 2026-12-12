@@ -5,7 +5,8 @@ import {
 } from '@research/native/user-datrie';
 
 const magic = new TextEncoder().encode('DICTION\0');
-const headerSize = 0x20;
+const wrapperSize = 0x10;
+const headerSize = wrapperSize + 0x10;
 const fingerprintPolynomial = 0xab0547580daac74en;
 const fingerprintTable = Array.from({ length: 256 }, (_, byte) => {
   let remainder = BigInt(byte);
@@ -78,25 +79,42 @@ export function encodeUserDATrieFile(
   return file;
 }
 
-export function decodeUserDATrieFile(bytes: Uint8Array): {
+interface UserDictionaryHeader {
+  headerWord: number;
   timestamp: bigint;
-  components: UserDATrieComponents;
   bytesRead: number;
-} {
+}
+
+interface PopulatedUserDATrieFile extends UserDictionaryHeader {
+  selector: 1;
+  components: UserDATrieComponents;
+}
+
+/** Parses the native wrapper and verifies component framing and fingerprints. */
+export function decodeUserDictionaryFile(
+  bytes: Uint8Array
+): (UserDictionaryHeader & { selector: 0 }) | PopulatedUserDATrieFile {
+  if (bytes.length < wrapperSize)
+    throw new RangeError('Truncated user dictionary wrapper');
+  const fields = view(bytes);
+  const headerWord = fields.getUint32(0, true);
+  const timestamp = fields.getBigUint64(4, true);
+  const selector = fields.getUint32(12, true);
+  if (selector === 0)
+    return { selector, headerWord, timestamp, bytesRead: wrapperSize };
+  if (selector !== 1) throw new Error('Unsupported user dictionary selector');
   if (bytes.length < headerSize)
     throw new RangeError('Truncated user DATrie header');
-  const fields = view(bytes);
-  if (
-    fields.getUint32(0, true) !== 1 ||
-    fields.getUint32(12, true) !== 1 ||
-    !magic.every((byte, index) => bytes[16 + index] === byte)
-  ) {
+  if (!magic.every((byte, index) => bytes[wrapperSize + index] === byte)) {
     throw new Error('Invalid populated user DATrie header');
   }
   const { components, bytesRead } = decodeUserDATrieComponents(
     bytes,
     headerSize
   );
+  if (headerSize + bytesRead !== bytes.length) {
+    throw new Error('Unexpected bytes after user DATrie payload');
+  }
   const checksummed = withFingerprints(components);
   for (const key of ['records', 'index', 'trie'] as const) {
     if (components[key].integrity !== checksummed[key].integrity) {
@@ -107,8 +125,19 @@ export function decodeUserDATrieFile(bytes: Uint8Array): {
     throw new Error('User DATrie envelope fingerprint mismatch');
   }
   return {
-    timestamp: fields.getBigUint64(4, true),
+    selector,
+    headerWord,
+    timestamp,
     components,
     bytesRead: headerSize + bytesRead,
   };
+}
+
+export function decodeUserDATrieFile(
+  bytes: Uint8Array
+): PopulatedUserDATrieFile {
+  const decoded = decodeUserDictionaryFile(bytes);
+  if (decoded.selector === 0)
+    throw new Error('User dictionary has no serialized DATrie');
+  return decoded;
 }

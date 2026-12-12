@@ -32,7 +32,9 @@ Insertion checks a source length of 1 through 64 bytes, a nonempty target, and a
 
 ## Record index
 
-The second component is an array of four-byte words. Slots 0 and 1 are reserved. For slot indices at least 2, bit 31 identifies active values and bits 0–30 are offsets to a length word in the first component. `0x100e43b0` enumerates the active slots and `0x100e45c0` removes the active flag before returning the offset. `0x100e4240` validates the reserved slots and follows free ranges through `0x100e46d0` and `0x100e4660`. The synthetic fixture fills both available record slots, so its free-range chain is empty.
+The second component is an array of four-byte words. Slots 0 and 1 are reserved, and the fresh table at `0x100dc1be`–`0x100dc1cb` initializes them to `[2, 0]`. For slot indices at least 2, bit 31 identifies active values and bits 0–30 are offsets to a length word in the first component. `0x100e43b0` enumerates active slots in increasing slot order, and `0x100e45c0` removes the active flag before returning the offset. Consecutive entries in the same source's range retain their serialized index order.
+
+`0x100e4240` follows the free-range chain from slot 0. The descriptor word at a range start has bit 31 clear. Bits 2–30 give the next range's start index and zero ends the chain (`0x100e4702`–`0x100e4712`). Bits 0–1 store a length up to two slots. Value 3 indicates the full length is stored at range start `+2` (`0x100e469c`–`0x100e46b7`). The writer at `0x100e4c44`–`0x100e4c76` also records the preceding free range's start in the successor's second slot when that successor spans at least two slots. The row reader validates the forward chain against the slot count and reads active spans in serialized order.
 
 ## Double-array trie
 
@@ -42,7 +44,7 @@ Each cell is an eight-byte pair of signed 32-bit words conventionally called bas
 
 A terminal cell's base, read as a 32-bit bit pattern, packs the first record slot in the high 20 bits and the number of contiguous slots for that source in the low 12 bits. The writer at `0x100dcf61`–`0x100dcf6b` and the splitter at `0x100dded2`–`0x100ddee1` show both operations. `0x100dd7d0` compares the trie value against the range observed from the index and compares the number of distinct sources to the terminal count returned by `0x100e13d0`.
 
-Cell 0 anchors the trie free list. A free cell stores negated previous and next indices in base and check. The constructor initializes the links at `0x100e2b40` and the checker at `0x100e2d90` verifies reciprocal links. `0x100e2bb0` also bounds occupied cells' ancestry to the root.
+Cell 0 anchors the trie free list. A free cell stores negated previous and next indices in base and check. The constructor initializes the links at `0x100e2b40` and the checker at `0x100e2d90` verifies reciprocal links. `0x100e2c15`–`0x100e2c52` requires every occupied cell's check ancestry to reach the root in at most 65 links, including the terminal byte when present. This also rejects disconnected cycles on branches without terminals.
 
 ## Synthetic round trip
 
@@ -53,7 +55,7 @@ The research codec in [user-datrie.ts](user-datrie.ts) builds a fixture with the
 | tamil  | தமிழ்   |     7 | Yes      |
 | தமிழ்   | tamil  |     3 | No       |
 
-The fixture is independently authored. The byte-level encoder preserves the supplied component headers and bodies. The row reader checks the literal UTF-8 path and the linked records, index and trie data. Complete allocator behavior, wildcard queries, real saved dictionaries, and loading the fixture in a native process remain untested.
+The fixtures are independently authored. Additional cases cover a source with multiple targets, sources that share a trie prefix, and one-slot, two-slot and extended free index ranges. The byte-level encoder preserves the supplied component headers and bodies. The row reader checks the literal UTF-8 path and the linked records, index and trie data. Native allocator execution, wildcard-query replay, and interoperability with a native-written file remain unverified.
 
 ## Reproduce locally
 
@@ -70,6 +72,11 @@ bun run research:native disasm 0x100e0de0 430
 bun run research:native disasm 0x100e2ed0 170
 bun run research:native disasm 0x100db1c0 230
 bun run research:native disasm 0x100e45c0 95
+bun run research:native disasm 0x100e4240 350
+bun run research:native disasm 0x100e4660 102
+bun run research:native disasm 0x100e46d0 83
+bun run research:native disasm 0x100e4c44 56
+bun run research:native disasm 0x100dc1be 24
 bun run research:native disasm 0x100e0b10 304
 bun run research:native disasm 0x100e1260 155
 bun run research:native disasm 0x100e2bb0 576
