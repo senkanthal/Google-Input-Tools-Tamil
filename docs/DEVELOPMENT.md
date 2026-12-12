@@ -11,7 +11,7 @@
 | `apps/web`                    | Next.js App Router workbench and bounded browser worker                     |
 | `tests/unit`, `tests/browser` | Bun and Playwright suites with authored fixtures                            |
 
-Use `@senkanthal/*` for workspace packages, `@scripts/*` for root CLI helpers, and `@/*` for application imports. Next.js UI components use TSX. Executable configuration uses TypeScript. The web package declares PostCSS configuration in its manifest because Next's Webpack loader recognizes package metadata and omits `.mts` from its PostCSS configuration search.
+Use `@senkanthal/*` for workspace packages, `@scripts/*` for root CLI helpers, `@fixtures/*` for reusable test fixtures, and `@/*` for application imports. Next.js UI components use TSX. Executable configuration uses TypeScript. The web package declares PostCSS configuration in its manifest because Next's Webpack loader recognizes package metadata and omits `.mts` from its PostCSS configuration search.
 
 ## Reference repositories
 
@@ -55,6 +55,6 @@ bun run cli benchmark --strategy weighted --repeats 20
 bun run cli dictionary validate
 ```
 
-The benchmark runs the small holdout corpus with personalization disabled and measures percentiles using the runtime's monotonic clock. Character error uses normalized Unicode code points, and word error uses whitespace-separated words. CLI results include runtime, CPU, memory, and SHA-256 hashes of the rules and corpus modules. Corpus coverage is the fraction of whole inputs present in the authored dictionary.
+The benchmark runs the small holdout corpus with personalization disabled and measures percentiles using the runtime's monotonic clock. Character error uses normalized Unicode code points, and word error uses whitespace-separated words. CLI results include runtime, CPU, memory, and SHA-256 hashes of the engine, evaluator, rules, lexicon, and holdout modules. Corpus coverage is the fraction of whole inputs present in the authored dictionary.
 
 The playground accepts independent JSON models with a `mappings` list of `{source, target, probability}` entries and a `dictionary` list of `{source, target, score}` entries. Include at least one entry. Probabilities must be above zero and at most one. Imports are capped at 2 MiB and validated with Zod in the browser.

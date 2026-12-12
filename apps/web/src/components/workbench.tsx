@@ -7,6 +7,7 @@ import {
   TamilEngine,
 } from '@senkanthal/engine';
 import { evaluate } from '@senkanthal/engine/evaluate';
+import { exampleModel } from '@senkanthal/engine/resources';
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
 import { ResearchPanel } from '@/components/research-panel';
@@ -236,6 +237,18 @@ function Playground() {
               }}
             />
           </label>
+          <Button
+            variant="outline"
+            onClick={() => {
+              void loadModel(
+                new File([JSON.stringify(exampleModel)], 'example-model.json', {
+                  type: 'application/json',
+                })
+              );
+            }}
+          >
+            Load example model
+          </Button>
           {custom && (
             <Button
               variant="outline"
@@ -352,7 +365,10 @@ function Playground() {
                   <TableHead>Input</TableHead>
                   <TableHead>Output</TableHead>
                   <TableHead>Origin</TableHead>
-                  <TableHead>Score contribution</TableHead>
+                  <TableHead aria-label="Score contribution">
+                    <span className="sm:hidden">Score</span>
+                    <span className="hidden sm:inline">Score contribution</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -581,8 +597,8 @@ function Findings() {
         <p>
           Seven embedded descriptors validate six files. The segment table
           contains 70,364 records. The lookup dictionary contains 3,480 rules.
-          Runtime model selection and candidate ranking remain open research
-          questions.
+          Static traces cover decoder selection, candidate ranking, and user
+          history. Native output parity remains unmeasured.
         </p>
       </article>
       <article>

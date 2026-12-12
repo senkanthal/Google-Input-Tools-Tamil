@@ -15,6 +15,17 @@ bun run dev
 
 Open [the local workbench](http://127.0.0.1:3000). The browser can import files for local inspection. The installed local server supplies the app and the browser performs transliteration. There is no installable PWA.
 
+## Authored resources
+
+The engine loads its rules, lexicon, and holdout from [`packages/engine/resources/`](packages/engine/resources/). The Playground's **Load example model** button uses the same independent model as the CLI example command. The CLI and the Evaluation view use the same holdout corpus.
+
+```sh
+bun run cli resources example-model --json
+bun run cli resources holdout --json
+```
+
+Reusable authored binary fixtures live in [`tests/fixtures/`](tests/fixtures/). For their provenance and the private research input boundary, see [License and provenance](research/LICENSE-AND-PROVENANCE.md).
+
 ## Research
 
 Original assets are read-only inputs in `GoogleInputTamil/`. Use `TAMIL_ASSET_ROOT` or `--assets` for an alternate copy with the same two inner directories. Files are read by dedicated CLI commands or manually opened through the browser file picker. Local reports go in `research/local/`.

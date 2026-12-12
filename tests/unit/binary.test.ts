@@ -1,3 +1,4 @@
+import { createLookupFixture } from '@fixtures/binary';
 import {
   detectFormat,
   hex,
@@ -52,9 +53,7 @@ test('rejects malformed and over-budget fields', () => {
 });
 
 test('checks lookup and segment record structure', () => {
-  const lookup = Uint8Array.from([
-    10, 11, 10, 1, 97, 18, 1, 98, 29, 0, 0, 128, 63,
-  ]);
+  const lookup = createLookupFixture();
   expect(Array.from(lookupEntries(lookup))).toEqual([
     { offset: 0, source: 'a', target: 'b', weight: 1 },
   ]);

@@ -1,3 +1,10 @@
+import { lexicon } from '@senkanthal/engine/resources/lexicon';
+import {
+  itransConsonants,
+  phoneticConsonants,
+  vowelEntries,
+} from '@senkanthal/engine/resources/rules';
+
 export type Strategy = 'weighted' | 'rules' | 'itrans';
 export interface Segment {
   source: string;
@@ -28,119 +35,6 @@ export interface DictionaryEntry {
   score: number;
 }
 
-const vowels = {
-  aa: ['ஆ', 'ா'],
-  ii: ['ஈ', 'ீ'],
-  uu: ['ஊ', 'ூ'],
-  ee: ['ஏ', 'ே'],
-  oo: ['ஓ', 'ோ'],
-  ai: ['ஐ', 'ை'],
-  au: ['ஔ', 'ௌ'],
-  a: ['அ', ''],
-  i: ['இ', 'ி'],
-  u: ['உ', 'ு'],
-  e: ['எ', 'ெ'],
-  o: ['ஒ', 'ொ'],
-} as const;
-const natural: Record<string, readonly string[]> = {
-  ng: ['ங'],
-  nj: ['ஞ'],
-  ny: ['ஞ'],
-  zh: ['ழ'],
-  th: ['த'],
-  dh: ['த'],
-  ch: ['ச'],
-  sh: ['ஷ', 'ச'],
-  nh: ['ந'],
-  rr: ['ற'],
-  nn: ['ண'],
-  ll: ['ள'],
-  k: ['க'],
-  g: ['க'],
-  c: ['க', 'ச'],
-  s: ['ச', 'ஸ'],
-  j: ['ஜ', 'ச'],
-  t: ['ட', 'த'],
-  d: ['ட', 'த'],
-  n: ['ன', 'ந', 'ண'],
-  p: ['ப'],
-  b: ['ப'],
-  m: ['ம'],
-  y: ['ய'],
-  r: ['ர', 'ற'],
-  l: ['ல', 'ள', 'ழ'],
-  v: ['வ'],
-  w: ['வ'],
-  h: ['ஹ'],
-  f: ['ஃப', 'ப'],
-  N: ['ண'],
-  L: ['ள'],
-  R: ['ற'],
-  T: ['ட'],
-};
-const itrans: Record<string, readonly string[]> = {
-  kSh: ['க்ஷ'],
-  '~N': ['ங'],
-  '~n': ['ஞ'],
-  ng: ['ங'],
-  nj: ['ஞ'],
-  ch: ['ச'],
-  zh: ['ழ'],
-  sh: ['ஷ'],
-  Sh: ['ஷ'],
-  th: ['த'],
-  dh: ['த'],
-  nh: ['ந'],
-  k: ['க'],
-  g: ['க'],
-  c: ['ச'],
-  j: ['ஜ'],
-  T: ['ட'],
-  D: ['ட'],
-  N: ['ண'],
-  t: ['த'],
-  d: ['த'],
-  n: ['ன'],
-  p: ['ப'],
-  b: ['ப'],
-  m: ['ம'],
-  y: ['ய'],
-  r: ['ர'],
-  R: ['ற'],
-  l: ['ல'],
-  L: ['ள'],
-  v: ['வ'],
-  w: ['வ'],
-  s: ['ஸ'],
-  h: ['ஹ'],
-};
-const longVowels = {
-  A: vowels.aa,
-  I: vowels.ii,
-  U: vowels.uu,
-  E: vowels.ee,
-  O: vowels.oo,
-};
-const vowelEntries = [...Object.entries(vowels), ...Object.entries(longVowels)];
-const authored: readonly [string, string][] = [
-  ['vanakkam', 'வணக்கம்'],
-  ['vaNakkam', 'வணக்கம்'],
-  ['tamil', 'தமிழ்'],
-  ['tamizh', 'தமிழ்'],
-  ['thamizh', 'தமிழ்'],
-  ['nanri', 'நன்றி'],
-  ['nandri', 'நன்றி'],
-  ['kaatru', 'காற்று'],
-  ['pirahu', 'பிறகு'],
-  ['piragu', 'பிறகு'],
-  ['amma', 'அம்மா'],
-  ['appa', 'அப்பா'],
-  ['naal', 'நாள்'],
-  ['tamilnaadu', 'தமிழ்நாடு'],
-  ['yaazhppaanam', 'யாழ்ப்பாணம்'],
-  ['chennai', 'சென்னை'],
-  ['kanini', 'கணினி'],
-];
 type Path = { text: string; score: number; segments: readonly Segment[] };
 
 const match = (value: string, token: string, index: number) =>
@@ -173,7 +67,7 @@ function ruleEdges(
   strategy: Strategy
 ): Segment[] {
   const exact = strategy === 'itrans';
-  const table = exact ? itrans : natural;
+  const table = exact ? itransConsonants : phoneticConsonants;
   const edges: Segment[] = [];
   const add = (source: string, target: string, score: number) =>
     edges.push({ source, target, score, kind: 'rule' });
@@ -255,7 +149,7 @@ export class TamilEngine {
     } = {}
   ) {
     this.personal = model.personal;
-    for (const [source, target] of authored)
+    for (const [source, target] of lexicon)
       this.addEntry({ source, target, score: 3 });
     let count = 0;
     for (const item of model.dictionary ?? []) {

@@ -10,6 +10,6 @@ export default {
       entry: ['src/app/{page,layout}.tsx', 'src/lib/research.worker.ts'],
       project: ['src/**/*.{ts,tsx,css}'],
     },
-    'packages/*': { project: ['*.ts'] },
+    'packages/*': { project: ['**/*.ts'] },
   },
 } satisfies KnipConfig;

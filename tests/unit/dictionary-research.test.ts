@@ -1,27 +1,14 @@
+import { createIndexedDictionaryFixture } from '@fixtures/binary';
 import { IndexedDictionary } from '@senkanthal/google-model/dictionary';
 import { expect, test } from 'bun:test';
 
-function dictionary(blocks: number[][], size: number, stride = 2) {
-  const alphabet = [2, 1, 122, 4, 240, 159, 144, 136];
-  const indexAt = alphabet.length + 20;
-  const dataAt = indexAt + 4 * blocks.length;
-  const bytes = new Uint8Array(
-    dataAt + blocks.reduce((size, block) => size + block.length, 0)
-  );
-  bytes.set(alphabet);
-  const view = new DataView(bytes.buffer);
-  view.setUint32(alphabet.length, bytes.length - alphabet.length, true);
-  view.setUint32(alphabet.length + 4, blocks.length, true);
-  view.setUint32(alphabet.length + 8, stride, true);
-  view.setUint32(alphabet.length + 12, size, true);
-  view.setInt32(alphabet.length + 16, -1, true);
-  let at = dataAt;
-  blocks.forEach((block, index) => {
-    view.setUint32(indexAt + index * 4, at - dataAt, true);
-    bytes.set(block, at);
-    at += block.length;
+function dictionary(blocks: number[][], recordCount: number, blockStride = 2) {
+  return createIndexedDictionaryFixture({
+    alphabet: ['z', '🐈'],
+    blocks,
+    recordCount,
+    blockStride,
   });
-  return bytes;
 }
 
 const records = [

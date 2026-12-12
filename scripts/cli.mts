@@ -14,6 +14,7 @@ import {
 import { asciiStrings, detectFormat, hex, wireTree } from '@senkanthal/binary';
 import { type Strategy, TamilEngine } from '@senkanthal/engine';
 import { evaluate } from '@senkanthal/engine/evaluate';
+import { exampleModel, holdout } from '@senkanthal/engine/resources';
 import {
   decodeRecoveredModel,
   descriptorReferences,
@@ -29,6 +30,7 @@ import { IndexedDictionary } from '@senkanthal/google-model/dictionary';
 const help = [
   'transliterate TEXT [--strategy weighted|rules|itrans] [--limit N] [--explain]',
   'compare TEXT | benchmark [--strategy STRATEGY] [--repeats N]',
+  'resources example-model | resources holdout',
   'doctor | inventory | report',
   'hash PATH | inspect PATH [--offset N] [--limit N] | strings PATH [--match TEXT]',
   'protobuf inspect PATH [--depth N] | protobuf recover | native descriptors',
@@ -231,25 +233,27 @@ async function run(): Promise<unknown> {
             .map(({ text, score }) => text + '\t' + score.toFixed(3))
             .join('\n');
     }
-    case 'benchmark':
+    case 'resources':
+      if (subcommand === 'example-model') return exampleModel;
+      if (subcommand === 'holdout') return holdout;
+      break;
+    case 'benchmark': {
+      const sources = {
+        engine: '@senkanthal/engine',
+        evaluation: '@senkanthal/engine/evaluate',
+        corpus: '@senkanthal/engine/resources/holdout',
+        rules: '@senkanthal/engine/resources/rules',
+        lexicon: '@senkanthal/engine/resources/lexicon',
+      };
+      const hashes = await Promise.all(
+        Object.entries(sources).map(async ([name, specifier]) => {
+          const file = Bun.file(new URL(import.meta.resolve(specifier)));
+          return [name, sha256(new Uint8Array(await file.arrayBuffer()))];
+        })
+      );
       return {
         ...evaluate(strategy(), integer(values.repeats, 10, 1, 100)),
-        sourceSha256: {
-          engine: sha256(
-            new Uint8Array(
-              await Bun.file(
-                new URL(import.meta.resolve('@senkanthal/engine'))
-              ).arrayBuffer()
-            )
-          ),
-          corpus: sha256(
-            new Uint8Array(
-              await Bun.file(
-                new URL(import.meta.resolve('@senkanthal/engine/evaluate'))
-              ).arrayBuffer()
-            )
-          ),
-        },
+        sourceSha256: Object.fromEntries(hashes),
         environment: {
           bun: Bun.version,
           platform: platform(),
@@ -259,6 +263,7 @@ async function run(): Promise<unknown> {
           rssHighWaterBytes: process.resourceUsage().maxRSS * 1024,
         },
       };
+    }
     case 'doctor': {
       const files = await Promise.all(
         [...modelFiles, engineDll].map(async (path) => {
