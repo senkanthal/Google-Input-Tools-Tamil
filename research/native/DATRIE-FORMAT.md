@@ -30,6 +30,8 @@ The entry serializer at `0x100db1c0`, entry reader at `0x100db4c0`, and row enum
 
 Insertion checks a source length of 1 through 64 bytes, a nonempty target, and a combined payload length of at most `0x3fff` at `0x100dccb3`–`0x100dccfe`.
 
+Removing an entry or a source range updates the index and trie without removing its packed bytes (`0x100dd070`–`0x100dd151`, `0x100dd160`–`0x100dd1e6`). The writer at `0x100dd500` serializes the current packed component. The row reader exposes only records referenced by active index slots, and re-encoding preserves the unreferenced bytes. See [index mutation](DATRIE-MUTATION.md) and [trie cell mutation](DATRIE-CELLS.md).
+
 ## Record index
 
 The second component is an array of four-byte words. Slots 0 and 1 are reserved, and the fresh table at `0x100dc1be`–`0x100dc1cb` initializes them to `[2, 0]`. For slot indices at least 2, bit 31 identifies active values and bits 0–30 are offsets to a length word in the first component. `0x100e43b0` enumerates active slots in increasing slot order, and `0x100e45c0` removes the active flag before returning the offset. Consecutive entries in the same source's range retain their serialized index order.

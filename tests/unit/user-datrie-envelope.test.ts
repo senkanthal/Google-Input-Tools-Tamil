@@ -2,6 +2,7 @@ import {
   createSyntheticUserDATrie,
   readUserDATrieEntries,
 } from '@research/native/user-datrie';
+import { createEmptyUserDATrie } from '@research/native/user-datrie-empty';
 import {
   decodeUserDATrieFile,
   decodeUserDictionaryFile,
@@ -115,4 +116,60 @@ test('rejects truncated and modified synthetic user DATrie files', () => {
   expect(() => decodeUserDATrieFile(trieTampered)).toThrow(
     'User DATrie trie fingerprint mismatch'
   );
+});
+
+test('reads only active index rows when deleted packed payloads are still serialized', () => {
+  const first = { source: 'ka', target: 'க', count: 2, isModified: true };
+  const deleted = { source: 'kan', target: 'கண்', count: 3, isModified: true };
+  const last = { source: 'kal', target: 'கல்', count: 7, isModified: true };
+  const original = createSyntheticUserDATrie([first, deleted, last]);
+  const afterDeletion = createSyntheticUserDATrie([first, null, last]);
+  const originalIndex = new DataView(original.index.body.buffer);
+  const index = new DataView(afterDeletion.index.body.buffer);
+  index.setUint32(4 * 4, originalIndex.getUint32(4 * 4, true), true);
+  afterDeletion.records = original.records;
+
+  const bytes = encodeUserDATrieFile(timestamp, afterDeletion);
+  const { components } = decodeUserDATrieFile(bytes);
+  expect(readUserDATrieEntries(components)).toEqual([first, last]);
+  expect(encodeUserDATrieFile(timestamp, components)).toEqual(bytes);
+
+  const afterDeletingAll = createEmptyUserDATrie();
+  afterDeletingAll.records = original.records;
+  expect(
+    readUserDATrieEntries(
+      decodeUserDATrieFile(encodeUserDATrieFile(timestamp, afterDeletingAll))
+        .components
+    )
+  ).toEqual([]);
+});
+
+test('resolves a reused index slot to its new append offset rather than the deleted payload', () => {
+  const row = (source: string, target: string) => ({
+    source,
+    target,
+    count: 1,
+    isModified: true,
+  });
+  const first = row('ka', 'க');
+  const deleted = row('kan', 'கண்');
+  const last = row('kal', 'கல்');
+  const replacement = row('kai', 'கை');
+  const appendOrder = createSyntheticUserDATrie([
+    first,
+    deleted,
+    last,
+    replacement,
+  ]);
+  const reusedOrder = createSyntheticUserDATrie([first, replacement, last]);
+  const originalIndex = new DataView(appendOrder.index.body.buffer);
+  const index = new DataView(reusedOrder.index.body.buffer);
+  index.setUint32(3 * 4, originalIndex.getUint32(5 * 4, true), true);
+  index.setUint32(4 * 4, originalIndex.getUint32(4 * 4, true), true);
+  reusedOrder.records = appendOrder.records;
+
+  const serialized = encodeUserDATrieFile(timestamp, reusedOrder);
+  expect(
+    readUserDATrieEntries(decodeUserDATrieFile(serialized).components)
+  ).toEqual([first, replacement, last]);
 });

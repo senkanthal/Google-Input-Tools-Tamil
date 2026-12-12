@@ -402,8 +402,9 @@ export function readUserDATrieEntries(
     rows.push(row);
   }
   closeRange();
-  if (records.size || trie.size) {
-    throw formatError('unreferenced records or trie keys');
+  // Deletion frees index slots and can leave old rows in the packed buffer.
+  if (trie.size) {
+    throw formatError('unreferenced trie keys');
   }
   return rows;
 }
